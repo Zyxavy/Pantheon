@@ -1,0 +1,25 @@
+# Machine settings and private credentials
+.env
+.env.*
+!.env.example
+*.key
+*.pem
+*.local.json
+*.local.jsonc
+**/private/
+**/opencode.json
+**/opencode.jsonc
+
+# Local model files and runtime output
+*.gguf
+*.safetensors
+*.part
+*.log
+projects/iris/runtime/
+projects/iris/models/
+projects/iris/tmp/
+
+# Python environments and caches
+.venv/
+__pycache__/
+.pytest_cache/
