@@ -15,7 +15,11 @@ tokenizer.enable_padding(length=32)
 core = ov.Core()
 model = core.read_model(str(root / "openvino_model.xml"))
 model.reshape({port: [1, 32] for port in model.inputs})
-net = core.compile_model(model, "NPU")
+try:
+    net = core.compile_model(model, "NPU", {"CACHE_DIR": str(root / "compiled")})
+except RuntimeError:
+    # A missing or unwritable cache must not prevent an NPU search.
+    net = core.compile_model(model, "NPU")
 request = net.create_infer_request()
 
 

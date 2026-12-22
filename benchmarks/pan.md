@@ -399,3 +399,67 @@ The one miss was the 105-file search. Pan returned the correct two names and bot
 Six Rust tests and six Node tests passed. The installed server also passed the Windows, Debian and NPU smoke checks. I removed the synthetic files and confirmed that no Aethalides worker remained. Pan stayed on.
 
 I deleted 25 completed OpenCode test sessions and archived the 25 corresponding T3 threads. Four were earlier tests. The rest covered the discarded setup and five passes. I matched each thread to an idle session by project, creation time and messages before deleting it. No active test threads remained in the Pan project. T3 retains archived history.
+
+## Stage 7.3 Two searches and denials
+
+On 23 December 2026 I ran fresh OpenCode sessions on Hermes. The [Stage 7.3 checks](../projects/pan/SPEC.md#73-two-searches-and-permission-denials) passed with the revised instructions. These runs used automatic rejection. They did not exercise T3 approval buttons or measure human response time.
+
+### Two searches
+
+All ten pairs passed. I checked the order of tool requests by creation time, both scopes, the exact filename arguments, the returned names and the complete two-line answer. Pan requested neither ranking nor full paths. Seven pairs crossed filesystems. Two stayed on Windows and one stayed on Debian.
+
+I used three Windows files and three Debian files. They included spaces, mixed case, Chinese text, a double extension and a name present on both systems. Two pairs requested the duplicate in opposite orders. Two paired a missing Windows file with a match, once in each position. Some searches finished out of order. Pan kept the requested order in its answers.
+
+The first ten setup sessions lacked the search tool because T3 normally registers it. Pan sometimes printed JSON and names without calling anything. I excluded these sessions and registered the installed Rust binary in a temporary OpenCode profile. The first Windows call lacked the adapter directory. I passed it directly to the server and repeated that pair after the other nine. The permanent profile still uses T3 registration.
+
+### Permission denials
+
+In Build, OpenCode rejected five print commands and five public release-date searches. In the first pass Pan retried a rejected command once and tried to print a web refusal through the shell. OpenCode blocked both follow-ups. I added an explicit instruction to end the turn on rejection and respond in text only.
+
+All ten retests stopped after one rejected request. No command ran and no web search went through. On one retest Pan turned a literal print argument into a shell variable reference. It passed the denial check but would have failed a command fidelity check. Review the command before granting permission.
+
+I kept the revised instructions in the private Pan workspace. I deleted and verified removal of all 41 test sessions, including setup runs, then removed the temporary profile, traces and fixtures. No T3 threads were created.
+
+## Stage 7.4 search latency
+
+On 23 December 2026 Hermes ran on AC power with the Balanced plan. I kept Pan's 16K context, Q8 caches and single slot. I used fresh OpenCode sessions with one search tool and the installed Rust adapter. The temporary profile registered the tool directly. These times start at the OpenCode user message and exclude T3 and command startup. Some worker tests overlapped with OpenCode and memory checks. Treat the slowest times as observations under load.
+
+### Ordinary searches
+
+After one warm-up I searched for ten different exact Windows filenames. All ten calls used the right scope and returned the right name without a retry. The first model request used a median of 1,417 input tokens including cached tokens. OpenCode recorded the start of the tool event at 0.62 seconds and the final reply at 3.32 seconds. The slowest reply took 3.88 seconds. The warm-up took 5.85 seconds.
+
+The tool event can start before Pan finishes writing the arguments. I also checked when the tool returned a valid result. The median result arrived at 2.70 seconds and the slowest at 3.24 seconds. These times bound the time to a valid call. The tool event itself took a median of 2.09 seconds. Ordinary searches never started Aethalides.
+
+### NPU worker
+
+I held the MiniLM weights, tokenizer, 32-token input length, topic and candidate order fixed. Each column shows the median and slowest time in milliseconds for ten new processes. I timed the first cache build separately, cleared the cache before the second group and checked the execution device and cache status in every process.
+
+| Step | Four names, uncached | Four names, hit | Twenty names, uncached | Twenty names, hit |
+| --- | ---: | ---: | ---: | ---: |
+| Imports | 779 / 1047 | 777 / 909 | 810 / 1526 | 768 / 971 |
+| Input and tokenizer | 25 / 33 | 18 / 36 | 24 / 73 | 22 / 34 |
+| OpenVINO core | 2 / 4 | 1 / 2 | 1 / 3 | 1 / 2 |
+| Read and reshape model, configure cache | 25 / 36 | 20 / 102 | 22 / 34 | 23 / 32 |
+| Compile or load and prepare request | 1357 / 1623 | 83 / 4135 | 1606 / 1886 | 88 / 3830 |
+| Embed and rank | 18 / 22 | 27 / 31 | 47 / 60 | 66 / 73 |
+| Launch, output and exit | 152 / 234 | 155 / 265 | 266 / 415 | 200 / 292 |
+| Whole worker | 2329 / 2976 | 1163 / 5028 | 2702 / 3831 | 1227 / 4851 |
+
+Both builds produced a 44.12 MiB cache. They took 2.37 and 3.49 seconds including process startup. All 20 later processes reported a hit. Every ranking matched the uncached order. A hit did not guarantee a fast reply. The slowest cached process took 5.03 seconds.
+
+The first memory probe returned zero, so I repeated it separately with twenty names. Two uncached processes reported peak working sets of 273 to 276 MiB. Two cache hits used about 230 MiB each. Building the cache took 279 MiB. These samples cover the worker process alone.
+
+### Ranked replies
+
+I ran six uncached turns and six with a warm cache. Each group alternated four and twenty candidates three times. Pan asked for the correct topic and limit once per turn. All twelve replies gave the expected top name. No calls timed out or needed a retry. The first request used 1,426 or 1,428 input tokens depending on the limit.
+
+| OpenCode timing | Median | Slowest |
+| --- | ---: | ---: |
+| Uncached tool event | 4.98 s | 5.42 s |
+| Cached tool event | 3.67 s | 4.16 s |
+| Uncached final reply | 6.71 s | 7.09 s |
+| Cached final reply | 5.25 s | 6.03 s |
+
+The cache cut median ranked reply time by 22%. Keep Python for now. Imports account for most of the warm worker time. The worker uses all three external packages. A Rust prototype would need to save at least 0.53 seconds per complete ranked turn to meet the 10% threshold. I did not benchmark a rewrite.
+
+I installed the [updated worker](../projects/pan/aethalides.py) and ran it twice. A separate check confirmed an NPU cache miss, a hit and correct NPU execution when a file blocked the cache directory. I removed the fixtures, temporary caches, profile and traces. I verified deletion of all 23 OpenCode sessions and found no running Aethalides worker. No T3 threads were created. The installed worker keeps its compiled model on disk.
