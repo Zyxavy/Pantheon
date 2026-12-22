@@ -306,6 +306,96 @@ Keep Everything for exact names. Consider embeddings only if a test with real se
 
 ### On-demand ranking
 
-I installed MiniLM in a separate Windows environment for occasional filename ranking. The model and runtime occupy about 409 MiB. No service starts at login. The [Rust server](../projects/pan/src/main.rs) starts the helper only when a ranking topic accompanies multiple partial matches.
+I installed MiniLM for Aethalides in a separate Windows environment for occasional filename ranking. The model and runtime occupy about 409 MiB. No service starts at login. The [Rust server](../projects/pan/src/main.rs) starts the helper only when a ranking topic accompanies multiple partial matches.
 
 The [smoke test](../projects/pan/tests/smoke.py) created three empty WSL files with a shared literal name fragment. The vehicle query ranked car repair first in 2.98 seconds. The food query ranked cooking dinner first in 3.10 seconds. Each measurement includes the filesystem search, Python startup, NPU compilation and ranking. I verified that no ranking worker remained afterward. These are direct MCP calls. They exclude model generation and T3.
+
+### Aethalides in T3
+
+I tested the helper before renaming it Aethalides. Four empty WSL files shared a literal prefix. Their names described car repair, cooking dinner, a beach holiday and a bank statement. I asked Pan to rank them by meaning in one supervised thread. I checked the tool arguments, the first result and the written reply separately.
+
+| Topic | First result with the intended topic | Pan's reply | Total time |
+| --- | --- | --- | ---: |
+| Vehicle maintenance | Car repair | No written answer | 18.20 s |
+| Food recipes | Cooking dinner | Omitted the prefix | 7.73 s |
+| Vacation by the sea | Beach holiday | Omitted the prefix | 7.18 s |
+| Financial account records | Bank statement | Omitted the prefix | 7.36 s |
+
+Pan used the filename prefix as the first ranking topic on the vehicle request. It corrected the topic on its second call. MiniLM ranked the expected file first on all four correctly formed calls. Pan never returned a complete basename in these four replies.
+
+Pan skipped ranking for both controls. The exact search took 4.89 seconds and returned a shortened name. The count request took 3.71 seconds and reported all four files. I removed the fixtures and confirmed that no worker remained. These results cover four synthetic English names and one model.
+
+After the rename I rebuilt the Rust server and reran the [smoke test](../projects/pan/tests/smoke.py) with ranking enabled. Both direct calls returned the correct top file in 3.13 and 3.04 seconds. The three Rust unit tests passed. I did not repeat the T3 conversation after the rename.
+
+## Stage 7.1 tool selection
+
+On 23 December 2026 Pan passed 20 of 20 first-call checks in a supervised T3 thread. The target was 19. The ten ordinary searches made no ranking requests. This measures tool selection. Stage 7.2 will score the fidelity of the written answers.
+
+### What changed
+
+I repeated the six [Aethalides cases](#aethalides-in-t3) after the rename. Pan first used the filename prefix as the vehicle maintenance topic. On retry it appended the topic to the filename fragment. The second search returned no files.
+
+I changed the [agent instructions](../projects/pan/SPEC.md#3-add-pan-to-t3-through-opencode) and the [Rust tool definition](../projects/pan/src/main.rs) together. The server now requires a scope. The instructions distinguish a literal fragment, an extension and a ranking topic. A worked example shows how to keep the topic out of the filename. The new profile passed all six development cases in a fresh thread. Pan returned all five complete filenames and the correct count.
+
+### Mixed searches
+
+I created five empty Windows files and five empty Debian files. Each group shared a different prefix. The names described everyday subjects such as piano lessons and bike repair. I checked that Everything indexed all five Windows files. I alternated ordinary and ranked tasks in a new thread. The requests named the location in plain language and quoted the literal search text. They did not name the tool or its parameters.
+
+| Search type | First calls with the expected arguments |
+| --- | ---: |
+| Exact filename, including one missing file | 5 of 5 |
+| Count partial matches | 3 of 3 |
+| Partial name with a separate extension | 2 of 2 |
+| Rank by topic | 10 of 10 |
+
+The 20 calls covered eight Windows, seven WSL and five device searches. Each turn made one call. I checked the tool name, scope, literal text, exact flag, extension and topic against the expected values. All calls completed without a ranking warning. I removed the temporary files after the test.
+
+This was one English-language run. The explicit ranking requests and quoted fragments made the boundaries clear. The results do not establish how Pan handles ambiguous wording, mixed languages or a request without a named location.
+
+### Where Aethalides spends time
+
+I timed five fresh Windows workers from WSL. Each worker ranked four synthetic names against one topic. I added timers to an in-memory copy of the installed script. The measurements exclude filename search and Pan's reply.
+
+| Phase | Median time |
+| --- | ---: |
+| Imports | 700 ms |
+| Input and tokenizer setup | 21 ms |
+| OpenVINO setup, model read and reshape | 25 ms |
+| NPU compilation and request creation | 1,289 ms |
+| Five embeddings and scoring | 19 ms |
+| Process launch, output and remaining overhead | 165 ms |
+| Complete worker | 2,217 ms |
+
+I calculated each median separately. Keep Python for now. The NPU setup took the most time. A rewrite would still need to prepare the model. Imports also cost enough to measure. In Stage 7.4, compare a local compiled-model cache with the current worker before testing a Rust replacement. Measure startup, disk use and full search latency. I did not benchmark Rust or Go versions of the helper.
+
+## Stage 7.2 faithful answers
+
+On 23 December 2026 I compared Pan's written replies with the Rust server's results in supervised T3 threads. The [server](../projects/pan/src/main.rs) now returns basenames unless a call requests full paths. It counts the entries after applying the limit. Two files with the same basename still count as two. The count describes the entries returned, so Pan must preserve warnings when a search stops early.
+
+### Test method
+
+I created five Windows and five Debian filenames for ranking. Each group shared a prefix. Other fixtures included a mixed-case name, Chinese text, a double extension and a duplicate across the two filesystems. I used 105 matching Windows files to exceed the adapter's 100-candidate scan limit. The first setup put Debian fixtures on a separate temporary mount outside the search scope. I discarded that run and recreated the files on the Debian root filesystem.
+
+I alternated ten ordinary requests with ten ranking requests in four fresh threads of five turns each. I checked the scope, result count and ranking choice. For a single name or path I compared the complete reply with the returned string. For a ranked answer I used the first entry. For counts I expected an integer. For lists I compared the lines with the server's display text, including duplicates and warnings. I ignored surrounding whitespace. Extra prose or Markdown failed the exact comparison.
+
+### First pass
+
+Six of 20 replies matched exactly. Pan often added an introduction or a heading to a correct name. It also split a device lookup into separate Windows and WSL calls. I changed the [agent instructions](../projects/pan/SPEC.md#3-add-pan-to-t3-through-opencode) to request plain text, define how to answer each request type and require the exact warning lines. I kept the same cases for the rerun.
+
+The second pass produced 14 exact replies. Pan repeated a sample warning in five answers even though the server reported complete searches. It also split the duplicate lookup again and added location labels. I removed the warning examples from the agent instructions and told Pan to use a single device call for both filesystems.
+
+The third pass had 17 exact replies with the requested actions. Pan omitted the warnings for two limited lists. It returned both duplicate names but used separate calls for Windows and WSL. I added a `warnings` array to the Rust result and kept each warning in `display` for older clients. I also moved the single-call rule beside the instructions for choosing scope.
+
+The fourth pass scored 18 of 20. Pan dropped both warnings when the search hit the scan limit. It returned the duplicate names with two calls again. I added a device search example and clarified that the file limit applies only to names. Each warning still needs its own line.
+
+### Final result
+
+Pan passed 19 of 20 tasks, meeting the Stage 7.2 target. All 20 used one call with the expected scope, ranking choice, path setting and result count. All ten ranked replies matched the first returned name. Pan invented no paths, exposed no unrequested paths and made no false claims of zero matches.
+
+The one miss was the 105-file search. Pan returned the correct two names and both warnings, but added a label and combined the warnings on one line. That failed the exact comparison. These five passes reused the same cases while I edited the instructions. Stage 7.7 should repeat the check with fresh examples.
+
+### Verification and cleanup
+
+Six Rust tests and six Node tests passed. The installed server also passed the Windows, Debian and NPU smoke checks. I removed the synthetic files and confirmed that no Aethalides worker remained. Pan stayed on.
+
+I deleted 25 completed OpenCode test sessions and archived the 25 corresponding T3 threads. Four were earlier tests. The rest covered the discarded setup and five passes. I matched each thread to an idle session by project, creation time and messages before deleting it. No active test threads remained in the Pan project. T3 retains archived history.

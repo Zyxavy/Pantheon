@@ -8,10 +8,9 @@ use std::{
 use tokio::process::Command;
 use walkdir::WalkDir;
 
-#[derive(Clone, Copy, Default, Deserialize, schemars::JsonSchema)]
+#[derive(Clone, Copy, Deserialize, schemars::JsonSchema)]
 #[serde(rename_all = "lowercase")]
 enum Scope {
-    #[default]
     Device,
     Windows,
     Wsl,
@@ -20,23 +19,31 @@ enum Scope {
 #[derive(Deserialize, schemars::JsonSchema)]
 #[serde(deny_unknown_fields)]
 struct Search {
+    /// Copy the literal filename or fragment. Never append a filter or a ranking topic.
     query: String,
-    #[serde(default)]
+    /// Always specify windows for Windows or Downloads, wsl for Debian, device for both.
     scope: Scope,
+    /// Only a separately requested file type, without a dot.
     extension: Option<String>,
     #[serde(default)]
     exact: bool,
     limit: Option<usize>,
-    /// Only for an explicit semantic ranking request. Keep query literal.
+    /// Only true when the user explicitly requests full paths. Defaults to filenames.
+    #[serde(default)]
+    include_paths: bool,
+    /// Semantic topic only. Omit for ordinary or exact searches. Never copy query here.
     rank_by: Option<String>,
 }
 
 #[derive(Default, Serialize, schemars::JsonSchema)]
 struct Matches {
     paths: Vec<String>,
+    returned_count: usize,
     truncated: bool,
     incomplete: bool,
     display: String,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    warnings: Vec<String>,
 }
 
 impl Search {
@@ -102,19 +109,36 @@ impl Search {
     }
 }
 
+fn basename(path: &str) -> &str {
+    let separator = if path.starts_with('/') { '/' } else { '\\' };
+    path.rsplit(separator).next().unwrap_or(path)
+}
+
 impl Matches {
-    fn finish(mut self, limit: usize) -> Self {
+    fn warn(&mut self, text: &str) {
+        self.display.push('\n');
+        self.display.push_str(text);
+        self.warnings.push(text.to_owned());
+    }
+
+    fn finish(mut self, limit: usize, include_paths: bool) -> Self {
         self.truncated = self.paths.len() > limit;
         self.paths.truncate(limit);
+        self.returned_count = self.paths.len();
+        if !include_paths {
+            for path in &mut self.paths {
+                *path = basename(path).to_owned();
+            }
+        }
         self.display = self.paths.join("\n");
         if self.paths.is_empty() {
             self.display = "No matches in searched locations.".into();
         }
         if self.truncated {
-            self.display.push_str("\nMore matches available.");
+            self.warn("More matches available.");
         }
         if self.incomplete {
-            self.display.push_str("\nSearch incomplete.");
+            self.warn("Search incomplete.");
         }
         self
     }
@@ -225,19 +249,16 @@ fn linux(search: &Search, found: &mut Matches) {
     }
 }
 
-async fn rank(topic: &str, paths: &mut [String]) -> Result<(), ()> {
+async fn rank_with_aethalides(topic: &str, paths: &mut [String]) -> Result<(), ()> {
     use tokio::io::AsyncWriteExt;
     let root = std::env::var_os("PAN_WINDOWS_DIR").ok_or(())?;
-    let dir = Path::new(&root).join("rank");
-    let names: Vec<_> = paths
-        .iter()
-        .map(|p| p.rsplit(['/', '\\']).next().unwrap())
-        .collect();
+    let dir = Path::new(&root).join("Aethalides");
+    let names: Vec<_> = paths.iter().map(|p| basename(p)).collect();
     let input = serde_json::to_vec(&(topic, names)).map_err(|_| ())?;
     let output = tokio::time::timeout(Duration::from_secs(15), async {
         let mut child = Command::new(dir.join("env/Scripts/python.exe"))
             .current_dir(&dir)
-            .args(["-I", "-B", "rank.py"])
+            .args(["-I", "-B", "aethalides.py"])
             .kill_on_drop(true)
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
@@ -271,7 +292,7 @@ struct Pan;
 #[tool_router(server_handler)]
 impl Pan {
     #[tool(
-        description = "Find filenames on Hermes. Use scope windows for Everything or Downloads, wsl for Debian, device for both. Literal query without wildcards. Exact includes suffix. Paths only, maximum 20."
+        description = "Find filenames. Always include scope and query. For semantic ranking of names containing X by topic Y, use query X and rank_by Y. For an exact filename include its suffix and set exact true."
     )]
     async fn everything_search(
         &self,
@@ -279,6 +300,7 @@ impl Pan {
     ) -> Result<Json<Matches>, String> {
         search.validate()?;
         let limit = search.limit.unwrap_or(20);
+        let include_paths = search.include_paths;
         let topic = search.rank_by.take();
         if topic.is_some() {
             search.limit = Some(20);
@@ -299,15 +321,16 @@ impl Pan {
             && found.paths.len() > 1
         {
             let n = found.paths.len().min(20);
-            if rank(&topic, &mut found.paths[..n]).await.is_err() {
-                let mut result = found.finish(limit);
-                result
-                    .display
-                    .push_str("\nNPU ranking unavailable. Original order retained.");
+            if rank_with_aethalides(&topic, &mut found.paths[..n])
+                .await
+                .is_err()
+            {
+                let mut result = found.finish(limit, include_paths);
+                result.warn("Aethalides NPU ranking unavailable. Original order retained.");
                 return Ok(Json(result));
             }
         }
-        Ok(Json(found.finish(limit)))
+        Ok(Json(found.finish(limit, include_paths)))
     }
 }
 
@@ -327,7 +350,24 @@ mod tests {
             exact: false,
             extension: None,
             limit: None,
+            include_paths: false,
             rank_by: None,
+        }
+    }
+
+    #[test]
+    fn require_scope_and_separate_ranking() {
+        assert!(serde_json::from_str::<Search>(r#"{"query":"report"}"#).is_err());
+        for scope in ["windows", "wsl", "device"] {
+            let mut s: Search = serde_json::from_value(serde_json::json!({
+                "query":"Report", "scope":scope, "rank_by":"vehicle maintenance"
+            }))
+            .unwrap();
+            s.validate().unwrap();
+            assert_eq!(s.query, "report");
+            assert_eq!(s.rank_by.as_deref(), Some("vehicle maintenance"));
+            s.exact = true;
+            assert!(s.validate().is_err());
         }
     }
 
@@ -359,13 +399,52 @@ mod tests {
     }
 
     #[test]
+    fn names_preserve_duplicates_unicode_and_suffixes() {
+        let paths = vec![
+            r"C:\example\预算 v2.pdf.txt".to_string(),
+            "/tmp/预算 v2.pdf.txt".into(),
+            r"/tmp/a\b".into(),
+        ];
+        let names = Matches {
+            paths: paths.clone(),
+            ..Default::default()
+        }
+        .finish(20, false);
+        assert_eq!(names.paths, ["预算 v2.pdf.txt", "预算 v2.pdf.txt", r"a\b"]);
+        assert_eq!(names.returned_count, 3);
+        assert!(!names.display.contains("example"));
+        let full = Matches {
+            paths: paths.clone(),
+            ..Default::default()
+        }
+        .finish(20, true);
+        assert_eq!(full.paths, paths);
+    }
+
+    #[test]
+    fn incomplete_empty_search_is_qualified() {
+        let result = Matches {
+            incomplete: true,
+            ..Default::default()
+        }
+        .finish(20, false);
+        assert_eq!(result.returned_count, 0);
+        assert_eq!(result.warnings, ["Search incomplete."]);
+        assert_eq!(
+            result.display,
+            "No matches in searched locations.\nSearch incomplete."
+        );
+    }
+
+    #[test]
     fn bounded_display() {
         let data = Matches {
             paths: vec!["first".into(), "second".into()],
             ..Default::default()
         }
-        .finish(1);
+        .finish(1, false);
         assert!(data.truncated);
+        assert_eq!(data.warnings, ["More matches available."]);
         assert_eq!(data.display, "first\nMore matches available.");
     }
 }

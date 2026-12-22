@@ -15,12 +15,10 @@
 *.safetensors
 *.part
 *.log
-projects/iris/runtime/
-projects/iris/models/
-projects/iris/tmp/
 projects/pan/runtime/
 projects/pan/models/
 projects/pan/tmp/
+logs/
 
 # Python environments and caches
 .venv/

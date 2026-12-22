@@ -4,13 +4,13 @@ I use T3 Code on three computers and connect them with T3 Connect. This reposito
 
 ## Devices
 
-I name each assistant after a child of the figure its device is named for. [Circe](https://www.theoi.com/Titan/Kirke.html) and [Phaethon](https://www.theoi.com/Titan/Phaethon.html) are children of Helios. For Hermes, I follow the tradition that names him as [Pan's father](https://www.theoi.com/Georgikos/Pan.html). The assistant keeps its name when I change the model.
+I name each assistant after a child of the figure its device is named for. [Circe](https://www.theoi.com/Titan/Kirke.html) and [Phaethon](https://www.theoi.com/Titan/Phaethon.html) are children of Helios. For Hermes, I follow the tradition that names him as [Pan's father](https://www.theoi.com/Georgikos/Pan.html). I named Pan's search helper after [Aethalides](https://www.theoi.com/Olympios/HermesFavour.html), the herald who received an enduring memory from his father Hermes. The names stay the same when I change models.
 
 | Device | Hardware | Local assistants |
 | --- | --- | --- |
 | [Atlas](devices/atlas/README.md) | 16GB RAM, i5-2500k, GT710 | No model selected |
 | [Helios](devices/helios/README.md) | 24 GB RAM, Core i5-13500HX, RTX 4050 Laptop GPU (6 GB) | [Circe](projects/circe/README.md) with Qwen3.5 4B and [Phaethon](projects/phaethon/README.md) with Qwen3.5 9B |
-| [Hermes](devices/hermes/README.md) | 31GB RAM, Intel Core Ultra 5, Intel Arc | [Pan](projects/pan/README.md) |
+| [Hermes](devices/hermes/README.md) | 31GB RAM, Intel Core Ultra 5, Intel Arc | [Pan](projects/pan/README.md) and [Aethalides](projects/pan/README.md#aethalides) |
 
 ## Shared setup
 

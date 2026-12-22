@@ -6,6 +6,8 @@ Treat every file in this repository as public. These rules apply to every direct
 
 Write device guides, reusable scripts, and example configurations for readers who use their own machines. Use the public device names and general hardware descriptions already in the README. Use placeholders, environment variables, or local discovery for values that vary by machine.
 
+- Make sure to always use `$unslop` skill when documenting.
+
 ## What stays private
 
 Never put personal files, live device files, or material that could grant access to a device in this repository. Do not copy, generate, stage, commit, or push any of the following.

@@ -1,4 +1,4 @@
-"""Rank a bounded list of basenames on Intel AI Boost, then exit."""
+"""Aethalides ranks a bounded list of basenames on Intel AI Boost, then exits."""
 import json
 import sys
 from pathlib import Path

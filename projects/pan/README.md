@@ -8,7 +8,7 @@ On [matched inference tests](../../benchmarks/pan.md#stage-64-on-ac-power), a 12
 
 The [WSL command](bin/pan) and [Windows controller](windows/pan.ps1) manage a Windows llama.cpp process. Qwen3.5 4B runs on the Intel Arc 130V. Pan answered two chat messages in T3 Code with the 16K Q8 profile.
 
-The [OpenCode plugin](opencode/pan-tools.mjs) keeps filename searches within 16K in T3. In [three supervised searches](../../benchmarks/pan.md#stage-63-at-16k), Pan used one tool per turn and reported the right count each time. The first request used 2,570 input tokens. Tool events still show full paths. Keep the thread private.
+The [OpenCode plugin](opencode/pan-tools.mjs) keeps filename searches within 16K in T3. In [three supervised searches](../../benchmarks/pan.md#stage-63-at-16k), Pan used one tool per turn and reported the right count each time. The first request used 2,570 input tokens. Tool events now show basenames unless the call requests full paths. Keep the thread private.
 
 Follow the [plugin setup](SPEC.md#63-limit-the-tools-in-each-request) for the private Pan project. I disabled six unrelated MCP servers for this project and turned off automatic summaries. Open a fresh thread before the conversation fills the window. Other projects keep their settings.
 
@@ -39,7 +39,7 @@ The [private profile example](SPEC.md#3-add-pan-to-t3-through-opencode) uses Ope
 | Search the web | Review the exact query before OpenCode sends it to TinyFish. |
 | Fetch a page | Review the URL separately. Reject private addresses and local services. |
 | Run commands or edit files | Inspect the command or diff and approve once. A shell command can access files outside the project or send data over the network. |
-| Everything in pan-files | The Rust server returns up to 20 full paths. It never reads the matching files. |
+| Everything in pan-files | The Rust server returns up to 20 names. Ask for full paths when you need them. It never reads the matching files. |
 
 Keep secrets out of the workspace. The read exclusions cover some filenames. They cannot prevent every tool from seeing sensitive text. Review inherited plugins and T3 connectors separately. A model's description of its abilities is unreliable.
 
@@ -52,7 +52,7 @@ Keep secrets out of the workspace. The read exclusions cover some filenames. The
 
 ### Everything in T3
 
-The [Rust MCP server](src/main.rs) exposes one tool, `everything_search`. OpenCode calls it `pan_everything_search`. Choose `pan-files` in a fresh supervised thread. Ask for an exact filename such as `notepad.exe` and check the tool event for the scope and paths.
+The [Rust MCP server](src/main.rs) exposes one tool, `everything_search`. OpenCode calls it `pan_everything_search`. Choose `pan-files` in a fresh supervised thread. Ask for an exact filename such as `notepad.exe` and check the tool event for the scope and names. The [result format](SPEC.md#72-preserve-search-results) preserves duplicate names. A count with a warning covers only the entries shown.
 
 | Scope | Where Pan looks |
 | --- | --- |
@@ -60,7 +60,7 @@ The [Rust MCP server](src/main.rs) exposes one tool, `everything_search`. OpenCo
 | `windows` | Drive-letter paths in the Everything index |
 | `wsl` | Regular files on the Debian root filesystem |
 
-The default is `device`. In one trial Pan omitted the scope on every call even though I named Windows. Ask it to set `scope` to `windows` and check the tool event. Use `wsl` if Windows results fill the list. The search covers filenames. Windows indexing and Linux permissions affect coverage. Full paths can reveal usernames and private projects. Keep the conversation private.
+Pan must send a scope on every call. If you leave the location open, the agent chooses `device`. The Rust server rejects calls that omit the scope. Check the [routing tests](../../benchmarks/pan.md#stage-71-tool-selection) before updating an older client. Use `wsl` if Windows results fill the list. The search covers filenames. Windows indexing and Linux permissions affect coverage. Full paths can reveal usernames and private projects. Keep the conversation private.
 
 See the [build instructions](SPEC.md#4-give-pan-access-to-windows-and-wsl-tools) and [device search results](../../benchmarks/pan.md#device-search-with-rust).
 
@@ -70,15 +70,17 @@ Use [OpenCode tools](https://opencode.ai/docs/tools/) for project tasks. Ask Bui
 
 Pan opens in a private workspace. A command run there will not automatically inspect Pantheon. Check the working directory in the approval prompt. See the [project examples](SPEC.md#project-work-in-build).
 
-## Can the NPU help?
+## Aethalides
+
+Aethalides ranks filename matches for Pan on the Intel NPU. Its current model is `sentence-transformers/all-MiniLM-L6-v2`. Pan calls it through the existing search tool. There is no separate chat agent.
 
 Pan uses the Intel Arc GPU through Vulkan. The [llama.cpp OpenVINO backend](https://github.com/ggml-org/llama.cpp/blob/master/docs/backend/OPENVINO.md) rejects a combined GPU and NPU device list. It also lacks Q8 KV caching on the NPU.
 
-In the [Stage 6.5 test](../../benchmarks/pan.md#stage-65-on-the-npu), the NPU ran MiniLM while the GPU ran Pan. Continuous embedding increased median reply time from 5.76 to 7.24 seconds. Pan now runs [MiniLM on demand](SPEC.md#optional-npu-ranking). Ordinary searches still use Everything and the Debian filesystem.
+In the [Stage 6.5 test](../../benchmarks/pan.md#stage-65-on-the-npu), the NPU ran MiniLM while the GPU ran Pan. Continuous embedding increased median reply time from 5.76 to 7.24 seconds. Pan now runs [Aethalides on demand](SPEC.md#optional-npu-ranking). Ordinary searches still use Everything and the Debian filesystem.
 
 In a fresh Pan thread, try "Search Windows for filenames containing report. Rank by meaning for vehicle maintenance. Return the top three." Check that the tool event includes `rank_by`. The helper ranks up to 20 matching basenames and exits. It cannot find a file without the literal substring. It reads no file contents.
 
-The Windows installation occupies about 409 MiB. Two [ranked searches](../../benchmarks/pan.md#on-demand-ranking) took about three seconds each. There is no background index.
+The Windows installation occupies about 409 MiB. Two [ranked searches](../../benchmarks/pan.md#on-demand-ranking) took about three seconds each. There is no background index. In the [T3 test](../../benchmarks/pan.md#aethalides-in-t3), Pan sometimes shortened filenames. Check the tool result for the full name.
 
 ## Try the controller
 
