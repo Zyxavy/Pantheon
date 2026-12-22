@@ -5,7 +5,8 @@ edition = "2024"
 
 [dependencies]
 rmcp = { version = "3.17", features = ["transport-io"] }
-tokio = { version = "1", features = ["macros", "rt", "process", "time"] }
+tokio = { version = "1", features = ["macros", "rt", "process", "time", "io-util"] }
 serde = { version = "1", features = ["derive"] }
+serde_json = "1"
 tempfile = "3"
 walkdir = "2"

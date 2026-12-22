@@ -4,9 +4,13 @@ Pan is the local assistant I run on [Hermes](../../devices/hermes/README.md). I 
 
 ## What works today
 
+On [matched inference tests](../../benchmarks/pan.md#stage-64-on-ac-power), a 128-token reply took a median 5.66 seconds on AC power and 6.02 seconds on battery. The [supervised search tests](../../benchmarks/pan.md#ten-supervised-searches-on-ac-power) include OpenCode, T3 and Everything.
+
 The [WSL command](bin/pan) and [Windows controller](windows/pan.ps1) manage a Windows llama.cpp process. Qwen3.5 4B runs on the Intel Arc 130V. Pan answered two chat messages in T3 Code with the 16K Q8 profile.
 
-**Supervised T3 tool use is still unreliable.** In the [plugged-in tests](../../benchmarks/pan.md#supervised-t3-checks-on-ac-power), a fresh filename request exceeded 16K even with the six inherited MCP servers disabled. A temporary 32K window let Pan find the file, but it printed a full path I asked it to omit. Keep results private.
+The [OpenCode plugin](opencode/pan-tools.mjs) keeps filename searches within 16K in T3. In [three supervised searches](../../benchmarks/pan.md#stage-63-at-16k), Pan used one tool per turn and reported the right count each time. The first request used 2,570 input tokens. Tool events still show full paths. Keep the thread private.
+
+Follow the [plugin setup](SPEC.md#63-limit-the-tools-in-each-request) for the private Pan project. I disabled six unrelated MCP servers for this project and turned off automatic summaries. Open a fresh thread before the conversation fills the window. Other projects keep their settings.
 
 ## Local chat
 
@@ -43,8 +47,8 @@ Keep secrets out of the workspace. The read exclusions cover some filenames. The
 
 - OpenCode ran glob and read on a test document. Pan found the file but returned two words when I asked for four. Grep also ran successfully.
 - OpenCode rejected unattended search and shell requests. Pan retried a blocked command. Stop the run if it repeats a denied request.
-- In a disposable profile I allowed web search alone. TinyFish returned results and Pan cited [Python 3.13.0](https://www.python.org/downloads/release/python-3130/) with the correct date, October 7, 2024. The everyday profile still asks first. In the later T3 trial, the search returned the correct source but Pan gave the wrong date and URL.
-- In [supervised T3 tests](../../benchmarks/pan.md#build-permissions-at-32k), declining a shell command or web query cancelled that call. Pan continued with an allowed read after the shell denial. In a separate trial it requested the same command twice and needed two approvals. Check for duplicate requests before approving. Edits and page fetching remain untested.
+- In a disposable profile I allowed web search alone. TinyFish returned results and Pan cited [Python 3.13.0](https://www.python.org/downloads/release/python-3130/) with the correct date, October 7, 2024. The everyday profile still asks first. Pan gave the wrong date and URL at 32K. The [16K rerun](../../benchmarks/pan.md#build-at-16k) returned both correctly.
+- In the earlier [32K tests](../../benchmarks/pan.md#build-permissions-at-32k), declining a shell command or web query cancelled that call. Pan continued with an allowed read after the shell denial. In a separate trial it requested the same command twice and needed two approvals. Check for duplicate requests before approving. Edits and page fetching remain untested.
 
 ### Everything in T3
 
@@ -56,7 +60,7 @@ The [Rust MCP server](src/main.rs) exposes one tool, `everything_search`. OpenCo
 | `windows` | Drive-letter paths in the Everything index |
 | `wsl` | Regular files on the Debian root filesystem |
 
-The default is `device`. Request `wsl` for a broad search that fills the result list with Windows files. The search covers names, not contents. Windows indexing and Linux permissions affect coverage. Full paths can reveal usernames and private projects. Keep the conversation private.
+The default is `device`. In one trial Pan omitted the scope on every call even though I named Windows. Ask it to set `scope` to `windows` and check the tool event. Use `wsl` if Windows results fill the list. The search covers filenames. Windows indexing and Linux permissions affect coverage. Full paths can reveal usernames and private projects. Keep the conversation private.
 
 See the [build instructions](SPEC.md#4-give-pan-access-to-windows-and-wsl-tools) and [device search results](../../benchmarks/pan.md#device-search-with-rust).
 
@@ -70,9 +74,11 @@ Pan opens in a private workspace. A command run there will not automatically ins
 
 Pan uses the Intel Arc GPU through Vulkan. The [llama.cpp OpenVINO backend](https://github.com/ggml-org/llama.cpp/blob/master/docs/backend/OPENVINO.md) rejects a combined GPU and NPU device list. It also lacks Q8 KV caching on the NPU.
 
-A separate [OpenVINO workload](https://docs.openvino.ai/2025/openvino-workflow/running-inference/optimize-inference/optimizing-latency.html) could rank search results on the NPU while the GPU generates replies. That would require a compatible model, an NPU runtime and a way to route ranking requests. Exact filename lookups already use an index or filesystem search. They need no neural model.
+In the [Stage 6.5 test](../../benchmarks/pan.md#stage-65-on-the-npu), the NPU ran MiniLM while the GPU ran Pan. Continuous embedding increased median reply time from 5.76 to 7.24 seconds. Pan now runs [MiniLM on demand](SPEC.md#optional-npu-ranking). Ordinary searches still use Everything and the Debian filesystem.
 
-Before keeping a second model, compare search accuracy, total response time, shared memory and energy per completed task. No NPU runtime or second model was installed for these tests.
+In a fresh Pan thread, try "Search Windows for filenames containing report. Rank by meaning for vehicle maintenance. Return the top three." Check that the tool event includes `rank_by`. The helper ranks up to 20 matching basenames and exits. It cannot find a file without the literal substring. It reads no file contents.
+
+The Windows installation occupies about 409 MiB. Two [ranked searches](../../benchmarks/pan.md#on-demand-ranking) took about three seconds each. There is no background index.
 
 ## Try the controller
 

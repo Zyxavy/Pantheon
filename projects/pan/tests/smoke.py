@@ -45,6 +45,14 @@ async def main():
             assert str(fixture) in result["paths"]
             assert any(p.endswith("\\pan-outside.txt") for p in result["paths"])
             assert (await lookup(fixture.name, scope="wsl", exact=True))["paths"] == [str(fixture)]
+        if "--rank" in sys.argv:
+            with tempfile.TemporaryDirectory(dir=Path.home()) as folder:
+                for name in ["cooking dinner", "car repair", "beach holiday"]:
+                    (Path(folder) / f"panrankfixture {name}.txt").touch()
+                for topic, expected in [("vehicle maintenance", "car repair"), ("food recipes", "cooking dinner")]:
+                    data = await lookup("panrankfixture", scope="wsl", rank_by=topic, limit=1)
+                    assert data["truncated"] and "unavailable" not in data["display"]
+                    assert data["paths"] == [str(Path(folder) / f"panrankfixture {expected}.txt")]
         print("All checks passed.")
 
 

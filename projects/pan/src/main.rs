@@ -27,6 +27,8 @@ struct Search {
     #[serde(default)]
     exact: bool,
     limit: Option<usize>,
+    /// Only for an explicit semantic ranking request. Keep query literal.
+    rank_by: Option<String>,
 }
 
 #[derive(Default, Serialize, schemars::JsonSchema)]
@@ -39,6 +41,14 @@ struct Matches {
 
 impl Search {
     fn validate(&mut self) -> Result<(), String> {
+        if let Some(topic) = &self.rank_by
+            && (self.exact
+                || topic.trim().is_empty()
+                || topic.len() > 256
+                || topic.chars().any(char::is_control))
+        {
+            return Err("Ranking needs a short topic and a partial name.".into());
+        }
         self.query = self.query.trim().to_lowercase();
         if self.query.is_empty()
             || self.query.len() > 512
@@ -215,6 +225,46 @@ fn linux(search: &Search, found: &mut Matches) {
     }
 }
 
+async fn rank(topic: &str, paths: &mut [String]) -> Result<(), ()> {
+    use tokio::io::AsyncWriteExt;
+    let root = std::env::var_os("PAN_WINDOWS_DIR").ok_or(())?;
+    let dir = Path::new(&root).join("rank");
+    let names: Vec<_> = paths
+        .iter()
+        .map(|p| p.rsplit(['/', '\\']).next().unwrap())
+        .collect();
+    let input = serde_json::to_vec(&(topic, names)).map_err(|_| ())?;
+    let output = tokio::time::timeout(Duration::from_secs(15), async {
+        let mut child = Command::new(dir.join("env/Scripts/python.exe"))
+            .current_dir(&dir)
+            .args(["-I", "-B", "rank.py"])
+            .kill_on_drop(true)
+            .stdin(Stdio::piped())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::null())
+            .spawn()?;
+        child.stdin.take().unwrap().write_all(&input).await?;
+        child.wait_with_output().await
+    })
+    .await
+    .map_err(|_| ())?
+    .map_err(|_| ())?;
+    if !output.status.success() {
+        return Err(());
+    }
+    let order: Vec<usize> = serde_json::from_slice(&output.stdout).map_err(|_| ())?;
+    let mut check = order.clone();
+    check.sort_unstable();
+    if !check.into_iter().eq(0..paths.len()) {
+        return Err(());
+    }
+    let original = paths.to_vec();
+    for (path, index) in paths.iter_mut().zip(order) {
+        path.clone_from(&original[index]);
+    }
+    Ok(())
+}
+
 #[derive(Clone)]
 struct Pan;
 
@@ -229,6 +279,10 @@ impl Pan {
     ) -> Result<Json<Matches>, String> {
         search.validate()?;
         let limit = search.limit.unwrap_or(20);
+        let topic = search.rank_by.take();
+        if topic.is_some() {
+            search.limit = Some(20);
+        }
         let mut found = Matches::default();
         if !matches!(search.scope, Scope::Wsl) {
             windows(&search, &mut found).await?;
@@ -240,6 +294,18 @@ impl Pan {
             })
             .await
             .map_err(|_| "WSL search failed")?;
+        }
+        if let Some(topic) = topic
+            && found.paths.len() > 1
+        {
+            let n = found.paths.len().min(20);
+            if rank(&topic, &mut found.paths[..n]).await.is_err() {
+                let mut result = found.finish(limit);
+                result
+                    .display
+                    .push_str("\nNPU ranking unavailable. Original order retained.");
+                return Ok(Json(result));
+            }
         }
         Ok(Json(found.finish(limit)))
     }
@@ -261,6 +327,7 @@ mod tests {
             exact: false,
             extension: None,
             limit: None,
+            rank_by: None,
         }
     }
 

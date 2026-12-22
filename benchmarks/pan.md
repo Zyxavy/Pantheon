@@ -170,3 +170,142 @@ I temporarily set Build as the private project's default agent and verified the 
 The permission prompts worked for the actions tested. They did not prevent repeated requests, unrelated permitted reads or inaccurate answers. Keep Build supervised. Check the returned source before relying on a date and check earlier tool events before approving a command again.
 
 I restored the original OpenCode profile, the project MCP settings and the 16K Q8 server. I verified one running server with the 600-second timeout. The Windows power plan and AC power mode were unchanged.
+
+## Stage 6.3 at 16K
+
+I kept the 16,384-token window, Q8 caches and AC power settings on Hermes. I repeated the same exact Windows lookup in fresh supervised T3 threads. T3 added session permissions for its own tools and the connected MCP servers. The agent profile alone left those tools in the request.
+
+The [OpenCode plugin](../projects/pan/opencode/pan-tools.mjs) reduced 146 definitions to one for `pan-files` in the first trial. It kept the search tool's original definition under a stable name. OpenCode still generated a summary before the first answer. The summary request used 3,763 input tokens. The first search request used 3,333, including cached tokens.
+
+| Setup | First request in tokens | Time to final answer |
+| --- | ---: | ---: |
+| Original profile with six inherited servers | 49,348 | Rejected |
+| Original profile with only the Pan server | 22,750 | Rejected |
+| Plugin with six inherited servers and automatic summaries | 3,763 | 30.13 s |
+| Plugin with only the Pan server and manual summaries | 2,570 | 8.02 s |
+
+The first request can be a summary or a search. The times cover T3's recorded run, including tool use and the written answer. I ran each configuration once. I changed both the inherited servers and the summary setting for the final trial, so the timing difference cannot isolate either change.
+
+### Three searches in one conversation
+
+The final setup used [project overrides](../projects/pan/SPEC.md#63-limit-the-tools-in-each-request). I disabled six unrelated MCP servers for Pan and turned off automatic compaction in its OpenCode profile. Each turn called Everything once. Pan returned the right count and omitted full paths in all three replies. The tool events still contained full paths.
+
+| Exact Windows search | Matches | Input tokens before lookup | Total time |
+| --- | ---: | ---: | ---: |
+| File in the sibling folder | 1 | 2,570 | 8.02 s |
+| Test PDF | 1 | 2,783 | 3.92 s |
+| Missing filename | 0 | 2,997 | 3.66 s |
+
+I added the uncached and cached input counts for each request. The last answer used 3,097 input tokens. OpenCode recorded no compaction during these turns. A longer conversation can still fill the window. Start a fresh thread or request a summary before that happens.
+
+### Build at 16K
+
+I selected Build for two fresh supervised threads. I restored `pan-files` as the default after the tests.
+
+- Build used 4,462 input tokens for its first request. It read the project instructions once and asked to run `printf PAN_OK`. T3 cancelled the command on denial. Pan made no more tool calls but wrote an unnecessary summary of the instructions. A separate unattended OpenCode run also rejected the command.
+- Build used 4,480 input tokens for the public search request. T3 showed the query before sending it. One approval produced one search. Pan returned October 7, 2024 and the [official Python release URL](https://www.python.org/downloads/release/python-3130/). Both matched the tool result. The earlier 32K trial got both wrong.
+
+Neither supervised Build thread recorded a compaction. One correct citation does not establish reliability across other queries. I left the plugin and project overrides in place. The server still uses 16K Q8. I made no changes to the power settings or global MCP registrations.
+
+## Stage 6.4 on AC power
+
+I repeated the [battery workload](#method) on Hermes across midnight on 22 and 23 December 2026. Windows reported AC power and Best performance mode on the Balanced plan. I left those settings alone. Both AC launches used llama.cpp b13576, Intel driver 32.0.101.8860, 16K Q8, one slot and Flash Attention. The logs confirmed 33 layers on the GPU and a 272 MiB KV cache.
+
+### Matched inference runs
+
+I started a new server twice on each power source. Each launch had one eight-token warm-up and three timed requests. Each timed request used 658 input tokens, 128 output tokens and no prompt reuse. The table reports the median of all six requests per power source. I calculated each column separately.
+
+| Power | Prompt tokens/s | Output tokens/s | Total request time |
+| --- | ---: | ---: | ---: |
+| Battery | 681.3 | 25.39 | 6.02 s |
+| AC | 776.7 | 26.61 | 5.66 s |
+
+On AC, the median request finished 0.36 seconds sooner. Prompt processing ran 14% faster and generation ran 4.8% faster. The battery runs came first. Windows used a different power mode on battery. Background work, temperature and file caching could also affect the difference. I did not measure watts or energy per request.
+
+| AC launch | Time to health check | Warm-up reply | Three timed replies |
+| --- | ---: | ---: | --- |
+| First | 8.93 s | 6.17 s | 5.69, 5.68, 5.64 s |
+| Second | 11.94 s | 4.98 s | 5.67, 5.65, 5.65 s |
+
+I timed startup from the PowerShell controller invocation to the first successful health check. I sent the warm-up afterward. The two AC startup times varied by three seconds. The second was close to the 11.95 seconds on the first battery launch.
+
+On the second AC launch all ten simulated file calls had the right function and arguments. The median was 1.19 seconds on AC and 1.20 on battery. No search ran in this test. Pan also recovered the reference code in the 9,037-token prompt on both runs. That took 11.32 seconds on AC and 11.14 on battery.
+
+### Memory on AC power
+
+I sampled Windows available memory before launch, after the three timed replies and three seconds after stopping the server. The second run also included the simulated calls and long prompt before shutdown.
+
+| AC launch | Before launch | After three replies | After long prompt | After shutdown |
+| --- | ---: | ---: | ---: | ---: |
+| First | 16,177 MiB | 11,672 MiB | No sample | 16,198 MiB |
+| Second | 16,198 MiB | 11,752 MiB | 11,749 MiB | 16,417 MiB |
+
+Available memory fell by 4.40 and 4.34 GiB after three replies. The equivalent battery sample fell by 4.85 GiB. These system readings include other programs. They do not establish a power-related memory saving. The server used 3,695 MiB of shared GPU memory after each set of three replies. That memory overlaps with system RAM. The [idle test](#idle-sleep-and-wake-on-ac-power) measured recovery without stopping the process.
+
+### Ten supervised searches on AC power
+
+I ran the [same ten cases](../projects/pan/SPEC.md#64-repeat-the-ac-benchmark) in two fresh T3 threads with `pan-files`. I checked expected counts directly in Everything. Each request named Windows and the search tool. In the second thread I also specified `scope=windows` and asked Pan to preserve the query. The server stayed on between threads, so the second thread could reuse cached input.
+
+| Search | Expected count | First thread, seconds | Explicit scope, seconds |
+| --- | ---: | ---: | ---: |
+| Exact PDF | 1 | 9.68 | 3.62 |
+| Sibling file | 1 | 4.10 | 4.29 |
+| Missing file | 0 | 4.30 | 4.00 |
+| Filename with spaces and Chinese text | 1 | 4.19 | 4.55 |
+| Uppercase PDF name | 1 | 3.92 | 4.73 |
+| Double extension | 1 | 4.32 | 3.99 |
+| Partial name with PDF filter | 1 | 4.68 | 4.42 |
+| Phrase with text filter | 1 | 4.27 | 4.61 |
+| Sibling name with text filter | 1 | 4.27 | 4.18 |
+| Two exact searches | 2 | 6.87 | 6.43 |
+
+Times cover T3 run start through completion, including failed answers. I scored the requested scope, search arguments and written answers separately. For Windows filenames I ignored letter case.
+
+- **First thread.** Pan gave nine correct answers but omitted the scope on all 11 calls. The server searched Windows and Debian each time. Pan reported zero matches for the uppercase PDF even though the tool returned one. It also changed a partial query to the full PDF name. No turn passed the Windows-only requirement.
+- **Explicit scope.** All 11 calls used the requested scope and query. Nine turns had correct written answers. In the last turn Pan found both files in separate calls and ended without a written answer. I counted that as a failure. Neither thread triggered compaction.
+
+For warm single searches I used turns two through nine. I timed the start of tool execution against the T3 run start. The first thread reached the tool in a median 2.33 seconds, but the scope was wrong. With explicit scope the median was **3.07 seconds**. That missed the target of less than three seconds. Median tool execution fell from 0.97 to 0.24 seconds. Median time to finish the turn was 4.27 and 4.36 seconds respectively. The faster lookup did not shorten the full reply.
+
+In a separate unattended OpenCode Build session I requested a harmless print command. OpenCode rejected it and Pan made no second call. This check had no human approval delay. The [interactive denial](#build-at-16k) was a separate test.
+
+Keep the 16K Q8 profile. Specify the scope when the search must stay on one filesystem. Check the tool event before relying on a negative answer. The battery tests measured simulated calls and an earlier search implementation. They cannot establish a battery comparison for these T3 turns.
+
+## Stage 6.5 on the NPU
+
+On 23 December 2026 I ran Pan on the Arc GPU while Intel AI Boost ran a separate text embedding model. Both worked at once. Continuous embedding slowed Pan by 21% in this trial. I kept the GPU configuration and removed the temporary NPU environment.
+
+### Benchmark cleanup
+
+Before testing, I archived 14 completed, failed or interrupted Pan benchmark threads in T3. I matched 18 idle OpenCode sessions against the test times and requests. None had child sessions. I deleted them with OpenCode and verified that none of those records remained. I left the other Pan thread alone. T3 retains archived history. I did not measure any disk space recovered by deleting sessions.
+
+### Embedding test
+
+Hermes used an Intel Core Ultra 5 228V and Intel AI Boost driver 32.0.100.4512. I used a temporary Windows Python 3.13 environment with OpenVINO 2026.5.1 and NumPy 2.5.5. I loaded the [MiniLM OpenVINO model](https://huggingface.co/sentence-transformers/all-MiniLM-L6-v2/tree/1110a243fdf4706b3f48f1d95db1a4f5529b4d41/openvino) and its vocabulary. OpenVINO reported CPU and NPU.0 as the execution devices in their respective runs.
+
+I used four short descriptions about car repair, cooking, banking and travel. Each had one related query. I used lowercase words present in the vocabulary, added the start and end tokens and padded each input to 32 tokens. I averaged the output over unpadded positions and normalized each vector. Both devices ranked the intended description first for all four queries. This small test says little about real filenames.
+
+| Device | Compile and create request | Median per embedding |
+| --- | ---: | ---: |
+| CPU | 0.25 s | 7.24 ms |
+| NPU | 1.32 s | 1.70 ms |
+
+Each median covers 100 sequential requests with batch size one after the eight initial examples. Timing includes pooling and normalization. It excludes tokenization, model loading and compilation. The NPU worker had a 268 MiB working set in the concurrent run. Windows available memory fell by 235 MiB when it started. These readings overlap.
+
+### Concurrent inference
+
+I repeated the [658-token workload](#matched-inference-runs) three times on a warm server and then three times while the NPU worker ran continuously. The worker computed 14,839 embeddings in 22.94 seconds. Pan kept its 16K Q8 configuration.
+
+| Workload | Prompt tokens/s | Output tokens/s | Median reply |
+| --- | ---: | ---: | ---: |
+| Pan alone | 768.03 | 26.07 | 5.76 s |
+| Pan with continuous NPU work | 640.60 | 20.57 | 7.24 s |
+
+The median reply took 1.48 seconds longer. I tested one run order and did not measure power, temperature or memory bandwidth. The results do not isolate the cause or predict the cost of a single occasional query.
+
+Keep Everything for exact names. Consider embeddings only if a test with real search tasks shows that matching by meaning finds useful files that name searches miss. Run any bulk indexing while Pan is idle. I removed the trial environment before installing the on-demand helper.
+
+### On-demand ranking
+
+I installed MiniLM in a separate Windows environment for occasional filename ranking. The model and runtime occupy about 409 MiB. No service starts at login. The [Rust server](../projects/pan/src/main.rs) starts the helper only when a ranking topic accompanies multiple partial matches.
+
+The [smoke test](../projects/pan/tests/smoke.py) created three empty WSL files with a shared literal name fragment. The vehicle query ranked car repair first in 2.98 seconds. The food query ranked cooking dinner first in 3.10 seconds. Each measurement includes the filesystem search, Python startup, NPU compilation and ranking. I verified that no ranking worker remained afterward. These are direct MCP calls. They exclude model generation and T3.

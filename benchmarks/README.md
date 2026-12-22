@@ -42,7 +42,7 @@ I added a reminder to check the intended behavior and repeated the failed task. 
 
 I sent the same short arithmetic task through the router three times. The first Circe reply took 6.98 seconds. Switching to Phaethon took 16.98 seconds and switching back took 7.72 seconds. All three replies were correct. These times include loading and generation. I ran the sequence once without OpenCode.
 
-Keep Circe loaded for consecutive searches. Group debugging tasks in one Phaethon session. I tested both assistants on the same two coding tasks below. The [Pan inference comparison](pan.md#server-results) used battery power and a different prompt.
+Keep Circe loaded for consecutive searches. Group debugging tasks in one Phaethon session. I tested both assistants on the same two coding tasks below. The [Pan comparison on AC and battery](pan.md#stage-64-on-ac-power) used a different prompt.
 
 ## Web, shell and coding tests
 
