@@ -1,6 +1,11 @@
 # Local model benchmarks
 
 This index covers [Helios](../devices/helios/README.md) model evaluations. For Hermes benchmarks covering Pan and Aethalides, see [benchmarks/pan.md](pan.md).
+The [warehouse benchmark](economy.md) measures how much Astra uses when it delegates a larger investigation to Nemotron Lightning.
+
+The [test runner comparison](test-runners.md) checks whether four workflows can execute the same Astra scripts and report the failures.
+
+The [T3 Code comparison](t3-code.md) tests how HY4 Flash and Astra use both local assistants. [Parcel Ledger](parcel-ledger.md) tests the same workflows on a multi-file CLI. The measurements below cover the individual models.
 
 ## Helios comparison
 
