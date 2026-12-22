@@ -44,6 +44,8 @@ The [desktop templates](desktop/) use a 36-pixel top bar with workspace buttons,
 
 The installer adds [16 wallpapers](desktop/wallpapers/) to `%USERPROFILE%\Pictures\wallpapers`. The collection includes 14 images from Hermes and two AI-generated images, [Folds](desktop/wallpapers/folds.png) and [Transit](desktop/wallpapers/transit.png). It keeps existing files and leaves the current Windows background alone. Left-click **Walls** to open the YASB gallery. Right-click to change the wallpaper. Automatic rotation is off.
 
+We claim no ownership of the 14 third-party wallpapers. All credit goes to the original artists. Artists and rights holders can [request credit or removal](desktop/wallpapers/README.md#credits-and-removal-requests).
+
 Restore personal images into the same folder from a private backup. To choose another folder on first install, pass `-WallpaperDirectory` with an absolute Windows path. If YASB already has a configuration, merge the `wallpapers` widget into it and set `image_path` to your local folder. Keep that edited file outside the repository.
 
 | Template | Default Windows destination |
