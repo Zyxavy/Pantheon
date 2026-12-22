@@ -16,6 +16,12 @@ try {
     foreach ($file in 'wallpapers\folds.png','wallpapers\transit.png','yasb\styles.css','yasb\config.yaml','komorebi\komorebi.json','shortcuts\whkdrc') {
         if (!(Test-Path "$root\$file" -PathType Leaf)) { throw "Missing $file" }
     }
+    $images = Get-ChildItem "$root\wallpapers" -File
+    if ($images.Count -ne 16) { throw 'Incomplete wallpaper collection' }
+    foreach ($image in $images) {
+        $source = Join-Path $PSScriptRoot "..\devices\hermes\desktop\wallpapers\$($image.Name)"
+        if ((Get-FileHash $source).Hash -ne (Get-FileHash $image.FullName).Hash) { throw 'Wallpaper mismatch' }
+    }
     if (![IO.File]::ReadAllText("$root\yasb\config.yaml").Contains("$root\wallpapers")) { throw 'Missing wallpaper folder' }
     Set-Content "$root\wallpapers\folds.png" 'existing'
     Set-Content "$root\yasb\styles.css" 'custom'

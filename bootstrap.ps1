@@ -68,7 +68,13 @@ if ($desktop) {
     }
     $WallpaperDirectory = [IO.Path]::GetFullPath($WallpaperDirectory)
     if (!$inspect) { [IO.Directory]::CreateDirectory($WallpaperDirectory) | Out-Null }
-    foreach ($image in 'folds.png','transit.png') {
+    $wallpapers = @(
+        'ascent.png', 'capsule.png', 'crossing.jpg', 'folds.png',
+        'gaze.jpg', 'marble.jpg', 'mesh.png', 'orbit.png',
+        'portrait.png', 'relief.png', 'saturn.jpg', 'skyline.webp',
+        'still-life.jpg', 'transit.png', 'veil.jpg', 'voyager.jpg'
+    )
+    foreach ($image in $wallpapers) {
         Install-Template "$base\desktop\wallpapers\$image" (Join-Path $WallpaperDirectory $image)
     }
     $template = "$base\desktop\config.yaml"
