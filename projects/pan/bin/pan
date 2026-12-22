@@ -5,28 +5,28 @@ case "${1:-help}" in
   off|stop) action=off ;;
   status|toggle) action=$1 ;;
   help|-h|--help)
-    printf '%s\n' 'Usage: iris on | off | toggle | status' \
-      'Controls only the Iris model server. Stopping interrupts active responses.'
+    printf '%s\n' 'Usage: pan on | off | toggle | status' \
+      'Controls only the Pan model server. Stopping interrupts active responses.'
     exit 0 ;;
-  *) echo 'Usage: iris on | off | toggle | status' >&2; exit 2 ;;
+  *) echo 'Usage: pan on | off | toggle | status' >&2; exit 2 ;;
 esac
 [[ $# == 1 ]] || { echo 'Expected one command.' >&2; exit 2; }
 root=$(dirname "$(dirname "$(readlink -f "$0")")")
 # Windows treats scripts on the WSL network share as remote. Use a local copy.
 local_appdata=$(powershell.exe -NoProfile -NonInteractive -Command '$env:LOCALAPPDATA' | tr -d '\r')
-controller_dir="$(wslpath -u "$local_appdata")/Iris/control"
+controller_dir="$(wslpath -u "$local_appdata")/Pan/control"
 umask 077
-config=$HOME/.config/iris
+config=$HOME/.config/pan
 mkdir -p "$config"
 # Serialize the whole transition, including readiness and endpoint publication.
 exec 9>"$config/control.lock"
-flock -w 100 9 || { echo 'Iris is busy with another request.' >&2; exit 1; }
+flock -w 100 9 || { echo 'Pan is busy with another request.' >&2; exit 1; }
 mkdir -p "$controller_dir"
-if ! cmp -s "$root/windows/iris.ps1" "$controller_dir/iris.ps1"; then
-  cp "$root/windows/iris.ps1" "$controller_dir/iris.ps1.tmp"
-  mv -f "$controller_dir/iris.ps1.tmp" "$controller_dir/iris.ps1"
+if ! cmp -s "$root/windows/pan.ps1" "$controller_dir/pan.ps1"; then
+  cp "$root/windows/pan.ps1" "$controller_dir/pan.ps1.tmp"
+  mv -f "$controller_dir/pan.ps1.tmp" "$controller_dir/pan.ps1"
 fi
-controller=$(wslpath -w "$controller_dir/iris.ps1")
+controller=$(wslpath -w "$controller_dir/pan.ps1")
 gateway=$(ip -4 route show default dev eth0 | awk 'NR == 1 {print $3}')
 control() {
   powershell.exe -NoProfile -NonInteractive -File "$controller" "$1" "${gateway:-unknown}" | tr -d '\r'
@@ -36,10 +36,10 @@ case "$result" in
   started|running)
     url="http://$gateway:18080"
     if [[ $result == started ]]; then
-      echo 'Starting Iris and waiting for the model...'
+      echo 'Starting Pan and waiting for the model...'
       if ! curl --noproxy '*' -fs --max-time 3 --retry 45 --retry-delay 1 \
           --retry-connrefused --retry-max-time 90 "$url/health" -o /dev/null; then
-        echo 'Iris did not become reachable from WSL. Check the Windows server log and firewall.' >&2
+        echo 'Pan did not become reachable from WSL. Check the Windows server log and firewall.' >&2
         control off
         exit 1
       fi
@@ -47,7 +47,7 @@ case "$result" in
     tmp=$(mktemp "$config/base-url.XXXXXX")
     printf '%s/v1' "$url" > "$tmp"
     mv -f "$tmp" "$config/base-url"
-    echo "Iris is on ($url/v1)."
+    echo "Pan is on ($url/v1)."
     ;;
   *) printf '%s\n' "$result" ;;
 esac

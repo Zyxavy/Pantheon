@@ -1,14 +1,16 @@
 # Pantheon
 
-I use T3 Code on three computers and connect them with T3 Connect. This repository documents how I configure each machine, which tools they share, and the local models I run on each machines.
+I use T3 Code on three computers and connect them with T3 Connect. This repository documents how I configure each machine, which tools they share, and which local models I test.
 
 ## Devices
 
-| Device | Hardware | Local AI plans |
+I name each assistant after a child of the figure its device is named for. [Circe](https://www.theoi.com/Titan/Kirke.html) and [Phaethon](https://www.theoi.com/Titan/Phaethon.html) are children of Helios. For Hermes, I follow the tradition that names him as [Pan's father](https://www.theoi.com/Georgikos/Pan.html). The assistant keeps its name when I change the model.
+
+| Device | Hardware | Local assistants |
 | --- | --- | --- |
 | [Atlas](devices/atlas/README.md) | 16GB RAM, i5-2500k, GT710 | No model selected |
-| [Helios](devices/helios/README.md) | 24GB RAM, i5-13th~x, RTX 4050 6GB | [Eos](projects/eos/README.md) and [Apollo](projects/apollo/README.md) |
-| [Hermes](devices/hermes/README.md) | 31GB RAM, Intel Core Ultra 5, Intel Arc | [Iris](projects/iris/README.md) |
+| [Helios](devices/helios/README.md) | 24 GB RAM, Core i5-13500HX, RTX 4050 Laptop GPU (6 GB) | [Circe](projects/circe/README.md) with Qwen3.5 4B and [Phaethon](projects/phaethon/README.md) with Qwen3.5 9B |
+| [Hermes](devices/hermes/README.md) | 31GB RAM, Intel Core Ultra 5, Intel Arc | [Pan](projects/pan/README.md) |
 
 ## Shared setup
 
@@ -16,6 +18,8 @@ I use [T3 Code](setup/t3-code.md) to run [OpenCode](tools/opencode.md), [Codex](
 
 ## What you can try
 
-The [Iris controller](projects/iris/README.md) starts and stops a Windows model server from a Linux terminal. I tested the controller with a temporary process. I have yet to run Qwen on Hermes or measure its [performance](benchmarks/README.md).
+I tested Circe and Phaethon on Windows with llama.cpp and OpenCode. The [Helios setup guide](setup/helios.md) explains how I installed them. The [benchmarks](benchmarks/README.md#helios-comparison) cover generation speed and offline tasks.
+
+The [Pan controller](projects/pan/README.md) starts and stops a Windows model server from a Linux terminal. I tested the controller with a temporary process. I have yet to run Qwen on Hermes or measure its [performance](benchmarks/README.md).
 
 The device and tool pages are drafts. Each page distinguishes what I use today from what I still need to document. You can copy individual scripts under the [MIT license](LICENSE). Keep credentials, pairing codes, model files, and live configuration outside the repository.

@@ -3,7 +3,7 @@ param(
     [Parameter(Mandatory)][string]$Gateway
 )
 $ErrorActionPreference = 'Stop'
-$root = Join-Path $env:LOCALAPPDATA 'Iris'
+$root = Join-Path $env:LOCALAPPDATA 'Pan'
 $runtime = Join-Path $root 'runtime\b13576'
 $model = Join-Path $root 'models\Qwen3.5-4B-Q4_K_M.gguf'
 $keyFile = Join-Path $root 'private\api.key'
@@ -11,7 +11,7 @@ $stateFile = Join-Path $root 'private\server.json'
 $log = Join-Path $root 'private\server.log'
 $port = 18080
 
-function Get-IrisProcess {
+function Get-PanProcess {
     if (!(Test-Path -LiteralPath $stateFile)) { return }
     $state = Get-Content -Raw -LiteralPath $stateFile | ConvertFrom-Json
     $proc = Get-Process -Id $state.id -ErrorAction SilentlyContinue
@@ -23,30 +23,30 @@ function Get-IrisProcess {
     if (!$info -or !$proc.Path -or
         !$proc.Path.StartsWith("$runtime\", [StringComparison]::OrdinalIgnoreCase) -or
         $proc.ProcessName -ne 'llama-server' -or $info.CommandLine -cne $state.command -or
-        !$info.CommandLine.Contains($model) -or !$info.CommandLine.Contains('--alias iris-qwen ')) {
-        throw 'Iris could not verify the saved server identity. No process was stopped.'
+        !$info.CommandLine.Contains($model) -or !$info.CommandLine.Contains('--alias pan-qwen ')) {
+        throw 'Pan could not verify the saved server identity. No process was stopped.'
     }
     [pscustomobject]@{ Process = $proc; Address = $state.address }
 }
 
-function Invoke-Iris {
-    $owned = Get-IrisProcess
+function Invoke-Pan {
+    $owned = Get-PanProcess
     if ($Action -eq 'status') {
-        if ($owned) { "Iris is on (PID $($owned.Process.Id), $($owned.Address):$port)." }
-        else { 'Iris is off.' }
+        if ($owned) { "Pan is on (PID $($owned.Process.Id), $($owned.Address):$port)." }
+        else { 'Pan is off.' }
         return
     }
     if ($Action -eq 'off' -or ($Action -eq 'toggle' -and $owned)) {
         if ($owned) {
             $owned.Process.Kill()
-            if (!$owned.Process.WaitForExit(10000)) { throw 'Timed out waiting for Iris to exit.' }
+            if (!$owned.Process.WaitForExit(10000)) { throw 'Timed out waiting for Pan to exit.' }
         }
         if (Test-Path -LiteralPath $stateFile) { Remove-Item -LiteralPath $stateFile }
-        'Iris is off.'
+        'Pan is off.'
         return
     }
     if ($owned) {
-        if ($Gateway -ne $owned.Address) { throw 'The WSL gateway changed. Run iris off, then iris on.' }
+        if ($Gateway -ne $owned.Address) { throw 'The WSL gateway changed. Run pan off, then pan on.' }
         'running'
         return
     }
@@ -55,7 +55,7 @@ function Invoke-Iris {
     if (!$exe -or !(Test-Path -LiteralPath $model -PathType Leaf) -or
         !(Test-Path -LiteralPath $keyFile -PathType Leaf) -or
         [string]::IsNullOrWhiteSpace([IO.File]::ReadAllText($keyFile))) {
-        throw 'Setup incomplete. Install the Windows runtime, Qwen GGUF and private API key as described in section 2 of projects/iris/SPEC.md.'
+        throw 'Setup incomplete. Install the Windows runtime, Qwen GGUF and private API key as described in section 2 of projects/pan/SPEC.md.'
     }
     $adapter = Get-NetIPAddress -AddressFamily IPv4 | Where-Object {
         $_.InterfaceAlias -like 'vEthernet (WSL*' -and $_.IPAddress -eq $Gateway
@@ -64,7 +64,7 @@ function Invoke-Iris {
     if (Get-NetTCPConnection -State Listen -LocalPort $port -ErrorAction SilentlyContinue) {
         throw "Port $port is occupied. No other server was stopped."
     }
-    $options = @('--model', ('"{0}"' -f $model), '--alias iris-qwen', '--host', $Gateway,
+    $options = @('--model', ('"{0}"' -f $model), '--alias pan-qwen', '--host', $Gateway,
         '--port', $port, '--api-key-file', ('"{0}"' -f $keyFile), '--gpu-layers all',
         '--ctx-size 8192 --parallel 1 --jinja --reasoning off --flash-attn auto',
         '--cache-prompt --cache-ram 512 --sleep-idle-seconds 600', '--log-file', ('"{0}"' -f $log))
@@ -75,12 +75,12 @@ function Invoke-Iris {
         CurrentDirectory = $exe.DirectoryName
         ProcessStartupInformation = $startup
     }
-    if ($created.ReturnValue -ne 0) { throw "Windows could not start Iris (code $($created.ReturnValue))." }
+    if ($created.ReturnValue -ne 0) { throw "Windows could not start Pan (code $($created.ReturnValue))." }
     $proc = Get-Process -Id $created.ProcessId -ErrorAction SilentlyContinue
-    if (!$proc) { throw "Iris exited during startup. Check $log" }
+    if (!$proc) { throw "Pan exited during startup. Check $log" }
     try {
         $info = Get-CimInstance Win32_Process -Filter "ProcessId=$($proc.Id)"
-        if (!$info.CommandLine -or $proc.HasExited) { throw "Iris exited during startup. Check $log" }
+        if (!$info.CommandLine -or $proc.HasExited) { throw "Pan exited during startup. Check $log" }
         $state = @{ id = $proc.Id; started = $proc.StartTime.ToFileTimeUtc().ToString()
                     command = $info.CommandLine; address = $Gateway }
         $state | ConvertTo-Json | Set-Content -LiteralPath "$stateFile.tmp" -Encoding UTF8
@@ -91,4 +91,4 @@ function Invoke-Iris {
     }
     'started'
 }
-try { Invoke-Iris } catch { [Console]::Error.WriteLine($_.Exception.Message); exit 1 }
+try { Invoke-Pan } catch { [Console]::Error.WriteLine($_.Exception.Message); exit 1 }

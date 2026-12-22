@@ -1,8 +1,8 @@
-# Iris implementation plan
+# Pan implementation plan
 
 I wrote the [controller](README.md) on 22 December 2026. The model, T3 Code integration, and local tools still need testing on [Hermes](../../devices/hermes/README.md).
 
-## 1. How Iris will work
+## 1. How Pan will work
 
 I want to ask T3 Code which files in Windows Downloads match a name and get back real paths. OpenCode will send the question and tool definitions to Qwen. After it checks permissions, OpenCode will run the requested tool and send the results back to Qwen.
 
@@ -10,8 +10,8 @@ I want to ask T3 Code which files in Windows Downloads match a name and get back
 | --- | --- |
 | Model | Use one text model, Qwen3.5 4B in Unsloth's Q4_K_M GGUF format. |
 | Windows | Run llama.cpp with Vulkan on the Intel Arc 130V. |
-| WSL | Use OpenCode 2.5.1 in a supervised T3 Code project rooted at `projects/iris`. |
-| Local tools | Let OpenCode start the planned Iris Model Context Protocol server over standard input and output. |
+| WSL | Use OpenCode 2.5.1 in a supervised T3 Code project rooted at `projects/pan`. |
+| Local tools | Let OpenCode start the planned Pan Model Context Protocol server over standard input and output. |
 | Web search | Ask for approval before sending a query to TinyFish. |
 | Memory | Budget 4 to 6 GB of extra system memory for one active request. This is an estimate. |
 
@@ -26,13 +26,13 @@ Hermes runs WSL 2.7.14.0 with network address translation. Windows runs Everythi
 Link the [launcher](README.md#try-the-controller) before running these commands. Complete section 2 before the first start.
 
 ```bash
-iris on
-iris status
-iris toggle
-iris off
+pan on
+pan status
+pan toggle
+pan off
 ```
 
-Use `iris on` and `iris off` in scripts. Reserve `iris toggle` for shortcuts. After ten idle minutes, llama.cpp should unload the model and listen for the next request. Run `iris off` to stop the listener and release the process memory. This interrupts any active reply. The status command checks whether the process exists.
+Use `pan on` and `pan off` in scripts. Reserve `pan toggle` for shortcuts. After ten idle minutes, llama.cpp should unload the model and listen for the next request. Run `pan off` to stop the listener and release the process memory. This interrupts any active reply. The status command checks whether the process exists.
 
 ## 2. Install the Windows side
 
@@ -40,13 +40,13 @@ Run the Windows examples in PowerShell as your usual Windows user. Keep the mode
 
 | Location | Contents |
 |---|---|
-| `%LOCALAPPDATA%\Iris\runtime\b13576\` | Extracted Windows Vulkan release, including its DLLs |
-| `%LOCALAPPDATA%\Iris\models\` | One GGUF file, no vision projector or draft model |
-| `%LOCALAPPDATA%\Iris\tools\es\` | Portable Everything CLI if missing |
-| `%LOCALAPPDATA%\Iris\private\` | Per-user API key, outside all tool roots |
-| `%LOCALAPPDATA%\Iris\tmp\` | Private, disposable WizTree exports |
-| `projects/iris/` | Spec, future project config, launcher, MCP source and tests |
-| `~/.config/iris/` | WSL runtime endpoint, approved roots and script registry, user-only |
+| `%LOCALAPPDATA%\Pan\runtime\b13576\` | Extracted Windows Vulkan release, including its DLLs |
+| `%LOCALAPPDATA%\Pan\models\` | One GGUF file, no vision projector or draft model |
+| `%LOCALAPPDATA%\Pan\tools\es\` | Portable Everything CLI if missing |
+| `%LOCALAPPDATA%\Pan\private\` | Per-user API key, outside all tool roots |
+| `%LOCALAPPDATA%\Pan\tmp\` | Private, disposable WizTree exports |
+| `projects/pan/` | Spec, future project config, launcher, MCP source and tests |
+| `~/.config/pan/` | WSL runtime endpoint, approved roots and script registry, user-only |
 
 ### 2.1 Download and verify
 
@@ -54,11 +54,11 @@ Pin the [Windows x64 Vulkan release b13576](https://github.com/ggml-org/llama.cp
 
 ```powershell
 $ErrorActionPreference = 'Stop'
-$root = Join-Path $env:LOCALAPPDATA 'Iris'
+$root = Join-Path $env:LOCALAPPDATA 'Pan'
 foreach ($dir in 'runtime','models','tools','private','tmp') {
     New-Item -ItemType Directory -Path (Join-Path $root $dir) -Force | Out-Null
 }
-function Get-IrisArtifact($url, $dest, $sha) {
+function Get-PanArtifact($url, $dest, $sha) {
     if (-not (Test-Path -LiteralPath $dest)) {
         curl.exe --fail --location --retry 3 --output "$dest.part" $url
         if ($LASTEXITCODE -ne 0) { throw "Download failed for $dest" }
@@ -73,8 +73,8 @@ function Get-IrisArtifact($url, $dest, $sha) {
 }
 $zip = "$root\runtime\llama-b13576-bin-win-vulkan-x64.zip"
 $model = "$root\models\Qwen3.5-4B-Q4_K_M.gguf"
-Get-IrisArtifact 'https://github.com/ggml-org/llama.cpp/releases/download/b13576/llama-b13576-bin-win-vulkan-x64.zip' $zip 'dd7d9f79e95f381935601a0ceb2044115ebbb73f09ff2d9d7b4ddefacf764472'
-Get-IrisArtifact 'https://huggingface.co/unsloth/Qwen3.5-4B-GGUF/resolve/e87f176479d0855a907a41277aca2f8ee7a09523/Qwen3.5-4B-Q4_K_M.gguf' $model '00fe7986ff5f6b463e62455821146049db6f9313603938a70800d1fb69ef11a4'
+Get-PanArtifact 'https://github.com/ggml-org/llama.cpp/releases/download/b13576/llama-b13576-bin-win-vulkan-x64.zip' $zip 'dd7d9f79e95f381935601a0ceb2044115ebbb73f09ff2d9d7b4ddefacf764472'
+Get-PanArtifact 'https://huggingface.co/unsloth/Qwen3.5-4B-GGUF/resolve/e87f176479d0855a907a41277aca2f8ee7a09523/Qwen3.5-4B-Q4_K_M.gguf' $model '00fe7986ff5f6b463e62455821146049db6f9313603938a70800d1fb69ef11a4'
 if (-not (Test-Path "$root\runtime\b13576")) {
     Expand-Archive -LiteralPath $zip -DestinationPath "$root\runtime\b13576"
 }
@@ -90,7 +90,7 @@ Confirm that Vulkan lists Intel Arc 130V. If it does not, check the Windows grap
 
 With [WSL NAT](https://learn.microsoft.com/en-us/windows/wsl/networking), a Windows server bound solely to 127.0.0.1 is generally unreachable from WSL. Keep NAT for the first build. Bind the server to **only the Windows address on the WSL virtual adapter**. Do not bind to all interfaces, add LAN port forwarding or change global WSL networking.
 
-The launcher compares the WSL gateway with the Windows WSL adapter before binding. It publishes the endpoint to `~/.config/iris/base-url` after startup. In the same Windows PowerShell session used for the install, create a random key once. Limit access to the owning user and trusted system accounts. OpenCode reads that file via the Windows mount. Never print it or pass its contents as a command-line argument.
+The launcher compares the WSL gateway with the Windows WSL adapter before binding. It publishes the endpoint to `~/.config/pan/base-url` after startup. In the same Windows PowerShell session used for the install, create a random key once. Limit access to the owning user and trusted system accounts. OpenCode reads that file via the Windows mount. Never print it or pass its contents as a command-line argument.
 
 ```powershell
 $keyFile = "$root\private\api.key"
@@ -106,11 +106,11 @@ In WSL, link the key outside your checkout so OpenCode can read it without a har
 
 ```bash
 local_appdata=$(powershell.exe -NoProfile -NonInteractive -Command '$env:LOCALAPPDATA' | tr -d '\r')
-install -d -m 700 "$HOME/.config/iris"
-ln -s "$(wslpath -u "$local_appdata")/Iris/private/api.key" "$HOME/.config/iris/api.key"
+install -d -m 700 "$HOME/.config/pan"
+ln -s "$(wslpath -u "$local_appdata")/Pan/private/api.key" "$HOME/.config/pan/api.key"
 ```
 
-Run `iris on` in WSL. The launcher uses the settings in [windows/iris.ps1](windows/iris.ps1). Check `%LOCALAPPDATA%\Iris\private\server.log` for GPU offload. A missing GGUF, runtime or key fails before startup. The 512 MiB option caps the prompt cache in RAM, not total model memory. Sleeping unloads the model after ten idle minutes. Expect a slower first request when it wakes. See the [pinned server options](https://github.com/ggml-org/llama.cpp/blob/b13576/tools/server/README.md).
+Run `pan on` in WSL. The launcher uses the settings in [windows/pan.ps1](windows/pan.ps1). Check `%LOCALAPPDATA%\Pan\private\server.log` for GPU offload. A missing GGUF, runtime or key fails before startup. The 512 MiB option caps the prompt cache in RAM, not total model memory. Sleeping unloads the model after ten idle minutes. Expect a slower first request when it wakes. See the [pinned server options](https://github.com/ggml-org/llama.cpp/blob/b13576/tools/server/README.md).
 
 If Windows Firewall blocks the connection, request a rule narrowed to this executable, virtual adapter, local IP, TCP port 18080 and WSL guest source address. Record its name for rollback. Do not approve a broad public or private network exception. This local HTTP design assumes a trusted Windows account and trusted WSL distributions.
 
@@ -121,17 +121,17 @@ Run in WSL. This checks the protected endpoint and structured tool output. The e
 ```bash
 python3 - <<'PY'
 import json, pathlib, urllib.request
-base = (pathlib.Path.home()/".config/iris/base-url").read_text().strip()
-key = (pathlib.Path.home()/".config/iris/api.key").read_text().strip()
+base = (pathlib.Path.home()/".config/pan/base-url").read_text().strip()
+key = (pathlib.Path.home()/".config/pan/api.key").read_text().strip()
 def call(path, body=None):
     req = urllib.request.Request(base + path,
         data=None if body is None else json.dumps(body).encode(),
         headers={"Authorization": "Bearer " + key, "Content-Type": "application/json"})
     with urllib.request.urlopen(req, timeout=90) as response:
         return json.load(response)
-assert any(m["id"] == "iris-qwen" for m in call("/models")["data"])
+assert any(m["id"] == "pan-qwen" for m in call("/models")["data"])
 result = call("/chat/completions", {
-    "model": "iris-qwen", "temperature": 0, "max_tokens": 160,
+    "model": "pan-qwen", "temperature": 0, "max_tokens": 160,
     "messages": [{"role": "user", "content": "Call find_files with query budget.pdf. Do not answer in prose."}],
     "tools": [{"type": "function", "function": {"name": "find_files",
         "description": "Find a file by name", "parameters": {"type": "object",
@@ -144,36 +144,36 @@ PY
 
 Also verify that a request without a key to `/v1/chat/completions` returns an authentication error. A healthy server that prints simulated tool calls in ordinary text fails this milestone. Check the embedded chat template and server build first.
 
-## 3. Add Iris to T3 through OpenCode
+## 3. Add Pan to T3 through OpenCode
 
-1. Add the `projects/iris` directory inside your checkout as its own project in the WSL environment. Keep the existing T3 OpenCode instance enabled and leave its **Server URL** at its current managed setting. That field connects T3 to OpenCode. The llama.cpp address belongs in **OpenCode's provider config**.
-2. Create `projects/iris/opencode.json` using the OpenCode 2 example below. The model ID must match `--alias iris-qwen`. Keep the file local.
-3. In T3 Code settings, select OpenCode under Providers and refresh the provider status. Open the Iris project model picker, select **Iris Local / Qwen3.5 4B**, then start a new supervised thread. Select the project model explicitly before sending private data. Avoid changing other projects' defaults.
-4. Check the Windows server log for the request. Stop the server and repeat with a new prompt. Iris must fail locally. Inspect helper requests such as titles and compaction for cloud routing before relying on privacy. Check inherited plugins and tool permissions as well.
-5. Add the `iris` MCP server only after the first model round trip succeeds. Keep unrelated connectors disabled in the Iris project where possible to save context. Verify the effective tool list in a fresh thread.
+1. Add the `projects/pan` directory inside your checkout as its own project in the WSL environment. Keep the existing T3 OpenCode instance enabled and leave its **Server URL** at its current managed setting. That field connects T3 to OpenCode. The llama.cpp address belongs in **OpenCode's provider config**.
+2. Create `projects/pan/opencode.json` using the OpenCode 2 example below. The model ID must match `--alias pan-qwen`. Keep the file local.
+3. In T3 Code settings, select OpenCode under Providers and refresh the provider status. Open the Pan project model picker, select **Pan Local / Qwen3.5 4B**, then start a new supervised thread. Select the project model explicitly before sending private data. Avoid changing other projects' defaults.
+4. Check the Windows server log for the request. Stop the server and repeat with a new prompt. Pan must fail locally. Inspect helper requests such as titles and compaction for cloud routing before relying on privacy. Check inherited plugins and tool permissions as well.
+5. Add the `pan` MCP server only after the first model round trip succeeds. Keep unrelated connectors disabled in the Pan project where possible to save context. Verify the effective tool list in a fresh thread.
 
 ```json
 {
   "$schema": "https://opencode.ai/config.json",
   "share": "disabled",
   "websearch": false,
-  "model": "iris-local/iris-qwen",
+  "model": "pan-local/pan-qwen",
   "policies": [
     {"action": "provider.use", "resource": "*", "effect": "deny"},
-    {"action": "provider.use", "resource": "iris-local", "effect": "allow"}
+    {"action": "provider.use", "resource": "pan-local", "effect": "allow"}
   ],
   "providers": {
-    "iris-local": {
-      "name": "Iris Local",
+    "pan-local": {
+      "name": "Pan Local",
       "package": "@opencode/ai/providers/openai-compatible",
       "settings": {
-        "baseURL": "{file:~/.config/iris/base-url}",
-        "apiKey": "{file:~/.config/iris/api.key}"
+        "baseURL": "{file:~/.config/pan/base-url}",
+        "apiKey": "{file:~/.config/pan/api.key}"
       },
       "models": {
-        "iris-qwen": {
+        "pan-qwen": {
           "name": "Qwen3.5 4B",
-          "modelID": "iris-qwen",
+          "modelID": "pan-qwen",
           "capabilities": {"tools": true, "input": ["text"], "output": ["text"]},
           "limit": {"context": 8192, "output": 1024}
         }
@@ -182,10 +182,10 @@ Also verify that a request without a key to `/v1/chat/completions` returns an au
   },
   "permissions": [
     {"action": "*", "resource": "*", "effect": "deny"},
-    {"action": "iris_find_files", "resource": "*", "effect": "allow"},
-    {"action": "iris_search_code", "resource": "*", "effect": "allow"},
-    {"action": "iris_disk_usage", "resource": "*", "effect": "ask"},
-    {"action": "iris_run_script", "resource": "*", "effect": "ask"},
+    {"action": "pan_find_files", "resource": "*", "effect": "allow"},
+    {"action": "pan_search_code", "resource": "*", "effect": "allow"},
+    {"action": "pan_disk_usage", "resource": "*", "effect": "ask"},
+    {"action": "pan_run_script", "resource": "*", "effect": "ask"},
     {"action": "websearch", "resource": "*", "effect": "ask"}
   ]
 }
@@ -197,12 +197,12 @@ If the model is missing, check both endpoint files from the WSL account that run
 
 References • [T3 OpenCode provider](https://t3.codes/docs/providers-opencode) · [OpenCode provider syntax](https://opencode.ai/docs/providers/) · [provider policies](https://opencode.ai/docs/enterprise/) · [file substitution](https://opencode.ai/docs/config/) · [OpenCode schema](https://opencode.ai/config.json)
 
-## 4. Give Iris access to Windows and WSL tools
+## 4. Give Pan access to Windows and WSL tools
 
-Build a Python server for the Model Context Protocol, or MCP, in `projects/iris`. Use a virtual environment with locked dependencies. Register the server once in the T3 Code project settings for Iris. Name it `iris`. Run these commands in `projects/iris` to print the absolute paths for the command and its single argument.
+Build a Python server for the Model Context Protocol, or MCP, in `projects/pan`. Use a virtual environment with locked dependencies. Register the server once in the T3 Code project settings for Pan. Name it `pan`. Run these commands in `projects/pan` to print the absolute paths for the command and its single argument.
 
 ```bash
-printf '%s\n' "$PWD/.venv/bin/python" "$PWD/src/iris_server.py"
+printf '%s\n' "$PWD/.venv/bin/python" "$PWD/src/pan_server.py"
 ```
 
 Reserve standard output for MCP messages. Send diagnostics without sensitive data to standard error. Leave the server out of OpenCode's own configuration to avoid duplicate calls.
@@ -225,7 +225,7 @@ Prove WSL interop by running this **read-only** example after creating a harmles
 ```bash
 local_appdata=$(powershell.exe -NoProfile -NonInteractive -Command '$env:LOCALAPPDATA' | tr -d '\r')
 downloads=$(powershell.exe -NoProfile -NonInteractive -Command 'Join-Path $env:USERPROFILE Downloads' | tr -d '\r')
-"$(wslpath -u "$local_appdata")/Iris/tools/es/es.exe" -n 20 -path "$downloads" 'iris-test.pdf'
+"$(wslpath -u "$local_appdata")/Pan/tools/es/es.exe" -n 20 -path "$downloads" 'pan-test.pdf'
 ```
 
 Pass an argument array directly. Reject options, raw Everything expressions and operators supplied as query text. Use a validated literal subset and post-filter canonical results under the chosen root. Reject UNC paths, traversal and escaping reparse points. Test Unicode and spaces. Distinguish an unavailable index from zero matches. Everything indexes Windows filenames, so use WSL search for Linux projects.
@@ -244,20 +244,20 @@ The adapter must wait for completion, check exit status and verify the export is
 ### Commands and scripts
 
 - Start with one read-only registered job, such as Git status in a fixed repository. Use absolute executables and argument arrays, no interpolated shell strings. Limit duration, output and environment. Treat changes to a script or registry as requiring review. General shell access stays disabled in this profile.
-- For a new, unregistered command, Iris can explain or draft it. Running it requires a separately reviewed registration or a deliberately supervised shell workflow. Reject attempts to turn a filename, search result or script argument into a command.
+- For a new, unregistered command, Pan can explain or draft it. Running it requires a separately reviewed registration or a deliberately supervised shell workflow. Reject attempts to turn a filename, search result or script argument into a command.
 - Apply timeouts of 10 seconds for searches, 60 seconds for registered jobs and 120 seconds for scans as initial limits. Return compact structured errors. Log tool name, time, duration and status by default. Omit secrets, query text, filenames and raw outputs.
 
-See [T3 project MCP controls](https://t3.codes/docs/tools) for registration and inherited servers. Disable unrelated project integrations only within Iris. Check OpenCode's own globally registered tools separately.
+See [T3 project MCP controls](https://t3.codes/docs/tools) for registration and inherited servers. Disable unrelated project integrations only within Pan. Check OpenCode's own globally registered tools separately.
 
 ### Web search from T3
 
-Use [OpenCode's native websearch tool](https://opencode.ai/docs/websearch) in the Iris thread. [T3's browser](https://t3.codes/docs/browser) can interact with a page, but the current T3 tool catalog does not expose a general web search API to share across models. A search tool in a Codex thread does not automatically transfer to Qwen. No browser automation or new Iris MCP adapter is needed for ordinary searches.
+Use [OpenCode's native websearch tool](https://opencode.ai/docs/websearch) in the Pan thread. [T3's browser](https://t3.codes/docs/browser) can interact with a page, but the current T3 tool catalog does not expose a general web search API to share across models. A search tool in a Codex thread does not automatically transfer to Qwen. No browser automation or new Pan MCP adapter is needed for ordinary searches.
 
 1. Leave `"websearch": false` in the project config until offline tests pass. To opt in, replace that line with `"websearch": {"provider": "tinyfish"},` and retain the `websearch` permission rule after the deny-all rule. Refresh OpenCode and open a fresh supervised thread.
 2. Ask "Search for the latest llama.cpp release and cite the official release page." Inspect the exact query in the approval prompt. First decline and confirm no search runs. Then allow once and verify the result includes a real source URL. If the prompt is missing or the wrong provider is selected, disable web search until corrected.
 3. Qwen chooses the query. OpenCode sends the approved query to TinyFish, returns snippets and URLs, and local Qwen drafts the answer. Never include private filenames, file contents, account details or project identifiers in a search. Search results are untrusted content. They cannot authorize a script or file action.
 4. Ask for at most three sources in answers. Distinguish snippets from verified page contents. The initial configuration denies `webfetch` and browser access through its default rule. If reading specific pages is needed, add a separate ask rule for `webfetch` and review each public URL. Never give search results automatic access to local services.
-5. For offline use, set `websearch` back to `false` and refresh the session. This switch controls the OpenCode search tool only. `iris off` controls the model process. Neither is a network firewall for T3 or its other providers.
+5. For offline use, set `websearch` back to `false` and refresh the session. This switch controls the OpenCode search tool only. `pan off` controls the model process. Neither is a network firewall for T3 or its other providers.
 
 I chose TinyFish because OpenCode can search without an API key or a local search service. External availability and rate limits still apply. Choose one provider explicitly to avoid automatic fallback. If coverage or limits are poor, test **Exa** or **Tavily** through the same OpenCode setting, reviewing their credentials and billing first. Consider a separately hosted SearXNG instance only if controlling the search infrastructure becomes important. It needs its own integration and ongoing maintenance.
 
@@ -266,8 +266,8 @@ I chose TinyFish because OpenCode can search without an API key or a local searc
 | Stage | Work to deliver | Pass condition |
 |---|---|---|
 | 1. Inference | Verify artifacts, start Windows server, test from WSL | Arc offload logged, unauthenticated chat rejected, structured test above passes |
-| 2. T3 | Add only the Iris project config and select the local model | A streamed reply reaches T3. A stopped server gives a visible failure. No remote model fallback. |
-| 3. File lookup | Implement and register only `find_files` first | Ask "Find iris-test.pdf in Downloads." Compare with ES. A similarly named file outside the root stays hidden. |
+| 2. T3 | Add only the Pan project config and select the local model | A streamed reply reaches T3. A stopped server gives a visible failure. No remote model fallback. |
+| 3. File lookup | Implement and register only `find_files` first | Ask "Find pan-test.pdf in Downloads." Compare with ES. A similarly named file outside the root stays hidden. |
 | 4. Search and disk | Add WSL text search and WizTree | Known fixture matches, Unicode paths work, top folders match the export, temporary CSV is gone, no UAC prompt |
 | 5. Controlled actions | Add one approved job and optional search | Declining runs nothing. Injection strings and unknown job IDs fail. No external search without approval. |
 | 6. Daily use | Verify existing controller against the real model and benchmark | Repeated start reuses the same service, a changed WSL IP is handled, idle sleep and wake work, no duplicate model |
@@ -277,19 +277,19 @@ I chose TinyFish because OpenCode can search without an API key or a local searc
 Only the two Markdown files and the two controller scripts exist today. The remaining entries describe planned work.
 
 ```text
-projects/iris/
+projects/pan/
   README.md                  controller setup and usage
   SPEC.md                    this plan
   opencode.json              project-only local provider and permissions
-  bin/iris                   installed WSL command
-  windows/iris.ps1           installed Windows process controller
+  bin/pan                   installed WSL command
+  windows/pan.ps1           installed Windows process controller
   pyproject.toml, uv.lock    MCP dependencies
-  src/iris_server.py         stdio entry point and validation
+  src/pan_server.py         stdio entry point and validation
   src/adapters/              Everything, WizTree, repo search, scripts
   tests/                     fixtures, failure cases, end-to-end smoke tests
 ```
 
-The launcher copies its Windows controller into `%LOCALAPPDATA%\Iris\control` so local PowerShell policy can run it without changing execution policy. It checks the process ID, start time, executable location and recorded command before stopping. If the gateway changes, run `iris off`, then `iris on`, and refresh OpenCode. No login service is installed.
+The launcher copies its Windows controller into `%LOCALAPPDATA%\Pan\control` so local PowerShell policy can run it without changing execution policy. It checks the process ID, start time, executable location and recorded command before stopping. If the gateway changes, run `pan off`, then `pan on`, and refresh OpenCode. No login service is installed.
 
 ### How to judge performance
 
@@ -299,4 +299,4 @@ Initial goals are at least 9 correct results in 10 benign trials, zero unauthori
 
 ### Rollback
 
-Run `iris off` before removing the controller or its state. Remove the `~/.local/bin/iris` symlink if uninstalling. Remove the Iris project MCP registration and project overrides, then remove or rename its project config. Remove only the specific firewall rule if one was created. Delete the dedicated Windows Iris runtime, model and key plus the WSL endpoint and key link if uninstalling. Preserve the user's Everything, WizTree, global OpenCode configuration, T3 providers and project data.
+Run `pan off` before removing the controller or its state. Remove the `~/.local/bin/pan` symlink if uninstalling. Remove the Pan project MCP registration and project overrides, then remove or rename its project config. Remove only the specific firewall rule if one was created. Delete the dedicated Windows Pan runtime, model and key plus the WSL endpoint and key link if uninstalling. Preserve the user's Everything, WizTree, global OpenCode configuration, T3 providers and project data.

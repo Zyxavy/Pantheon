@@ -1,5 +1,5 @@
 * text=auto
 *.md text eol=lf
 *.sh text eol=lf
-projects/iris/bin/iris text eol=lf
+projects/pan/bin/pan text eol=lf
 *.ps1 text eol=crlf

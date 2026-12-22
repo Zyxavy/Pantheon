@@ -18,6 +18,9 @@
 projects/iris/runtime/
 projects/iris/models/
 projects/iris/tmp/
+projects/pan/runtime/
+projects/pan/models/
+projects/pan/tmp/
 
 # Python environments and caches
 .venv/
