@@ -1,0 +1,11 @@
+[package]
+name = "pan-search"
+version = "0.5.0"
+edition = "2024"
+
+[dependencies]
+rmcp = { version = "3.17", features = ["transport-io"] }
+tokio = { version = "1", features = ["macros", "rt", "process", "time"] }
+serde = { version = "1", features = ["derive"] }
+tempfile = "3"
+walkdir = "2"

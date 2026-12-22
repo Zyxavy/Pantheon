@@ -66,7 +66,7 @@ function Invoke-Pan {
     }
     $options = @('--model', ('"{0}"' -f $model), '--alias pan-qwen', '--host', $Gateway,
         '--port', $port, '--api-key-file', ('"{0}"' -f $keyFile), '--gpu-layers all',
-        '--ctx-size 8192 --parallel 1 --jinja --reasoning off --flash-attn auto',
+        '--ctx-size 16384 --parallel 1 --jinja --reasoning off --flash-attn on -ctk q8_0 -ctv q8_0',
         '--cache-prompt --cache-ram 512 --sleep-idle-seconds 600', '--log-file', ('"{0}"' -f $log))
     # Launch independently of WSL's inherited console handles so the command can return.
     $startup = New-CimInstance -ClassName Win32_ProcessStartup -ClientOnly -Property @{ShowWindow=[uint16]0}

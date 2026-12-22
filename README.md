@@ -20,6 +20,6 @@ I use [T3 Code](setup/t3-code.md) to run [OpenCode](tools/opencode.md), [Codex](
 
 I tested Circe and Phaethon on Windows with llama.cpp and OpenCode. The [Helios setup guide](setup/helios.md) explains how I installed them. The [benchmarks](benchmarks/README.md#helios-comparison) cover generation speed and offline tasks.
 
-The [Pan controller](projects/pan/README.md) starts and stops a Windows model server from a Linux terminal. I tested the controller with a temporary process. I have yet to run Qwen on Hermes or measure its [performance](benchmarks/README.md).
+The [Pan controller](projects/pan/README.md) starts and stops a Windows model server from a Linux terminal. On battery, Pan generated about 25 tokens per second on the Intel Arc 130V. The [Hermes benchmarks](benchmarks/pan.md) cover startup, memory and tool calls.
 
 The device and tool pages are drafts. Each page distinguishes what I use today from what I still need to document. You can copy individual scripts under the [MIT license](LICENSE). Keep credentials, pairing codes, model files, and live configuration outside the repository.
