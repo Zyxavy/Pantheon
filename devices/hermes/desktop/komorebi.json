@@ -1,0 +1,34 @@
+{
+  "window_hiding_behaviour": "Cloak",
+  "cross_monitor_move_behaviour": "Insert",
+  "default_workspace_padding": 20,
+  "default_container_padding": 5,
+  "mouse_follows_focus": false,
+  "transparency": true,
+  "transparency_alpha": 235,
+  "border": true,
+  "border_style": "Square",
+  "border_width": 3,
+  "border_offset": -1,
+  "border_colours": {
+    "single": "#b4befe",
+    "stack": "#94e2d5",
+    "monocle": "#f5c2e7"
+  },
+  "monitors": [
+    {
+      "workspaces": [
+        {"name": "1", "layout": "BSP"},
+        {"name": "2", "layout": "Grid"},
+        {"name": "3", "layout": "UltrawideVerticalStack"}
+      ]
+    },
+    {
+      "workspaces": [
+        {"name": "1", "layout": "BSP"},
+        {"name": "2", "layout": "Grid"},
+        {"name": "3", "layout": "UltrawideVerticalStack"}
+      ]
+    }
+  ]
+}

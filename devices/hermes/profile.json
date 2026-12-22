@@ -1,0 +1,10 @@
+{
+  "reserveGiB": 80,
+  "windows": [
+    "Microsoft.WindowsTerminal",
+    "Microsoft.VisualStudioCode",
+    "voidtools.Everything",
+    "AntibodySoftware.WizTree"
+  ],
+  "desktop": ["LGUG2Z.komorebi", "LGUG2Z.whkd", "AmN.yasb"]
+}

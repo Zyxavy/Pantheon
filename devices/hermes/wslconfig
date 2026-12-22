@@ -1,0 +1,5 @@
+[wsl2]
+memory=16GB
+swap=4GB
+networkingMode=nat
+localhostForwarding=true

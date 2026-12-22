@@ -1,5 +1,7 @@
 # Hermes
 
+[Rebuild Hermes after a Windows reset](recovery.md) with the PowerShell bootstrap. The guide covers Debian, development tools, YASB, komorebi and optional downloads.
+
 Hermes is the Asus laptop. I run T3 Code and OpenCode in Debian under Windows Subsystem for Linux. Windows runs Everything and WizTree.
 
 | Component | Setup |

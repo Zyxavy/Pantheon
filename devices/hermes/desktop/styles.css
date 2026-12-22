@@ -1,0 +1,25 @@
+* {
+    font-family: "Segoe UI", "Segoe Fluent Icons";
+    font-size: 12px;
+    font-weight: 600;
+    color: #cdd6f4;
+}
+.yasb-bar { background-color: #181825; }
+.widget { padding: 0 7px; }
+.home-widget .label, .clock-widget .label { color: #b4befe; }
+.komorebi-active-layout .label, .memory-widget .label { color: #94e2d5; }
+.komorebi-workspaces .ws-btn {
+    color: #a6adc8;
+    background-color: #313244;
+    border: none;
+    border-radius: 6px;
+    min-width: 23px;
+    margin: 6px 2px;
+}
+.komorebi-workspaces .ws-btn.populated { color: #f5e0dc; }
+.komorebi-workspaces .ws-btn:hover { background-color: #45475a; }
+.komorebi-workspaces .ws-btn.active { background-color: #b4befe; color: #181825; }
+.taskbar-widget .app-container { padding: 0 4px; }
+.taskbar-widget .app-container.foreground { border-bottom: 2px solid #b4befe; }
+QMenu, QToolTip { background-color: #1e1e2e; padding: 6px; }
+QMenu::item:selected { background-color: #45475a; }
