@@ -57,6 +57,6 @@ Unattended permission rejections blocked web, shell, and edit requests cleanly, 
 
 ## Follow-up trials on Helios
 
-- [Helios optimization trials](helios-optimization.md): Stage 1 adopted `Qwen3.5-9B-IQ4_XS.gguf` for Phaethon (+33.4% decode speed, 3/3 OpenCode permission denials); Stage 2 rejected `--spec-type ngram-mod`; Stage 3 rejected `--reasoning-budget 256` and `512`; Stage 4 adopted `mmproj-BF16.gguf` on Circe and `chariot screen` (5/5 UI checks in 3.31 s median, 1,865 MiB VRAM free).
+- [Helios optimization trials](helios-optimization.md): Stage 1 adopted `Qwen3.5-9B-IQ4_XS.gguf` for Phaethon (+33.4% decode speed, 3/3 OpenCode permission denials); Stage 2 rejected `--spec-type ngram-mod`; Stage 3 rejected `--reasoning-budget 256` and `512`; Stage 4 adopted `mmproj-BF16.gguf` on Circe and `chariot screen` (5/5 UI checks in 3.31 s median, 1,865 MiB VRAM free). Stage 5 added optional CPU search with 10/10 target files in the top five.
 - [Phaethon 9B model comparison](phaethon.md): Qwen3.5 9B Q3_K_M ran fastest at 40 tokens/s, OxCoder 9B solved 3 of 5 first attempts but ignored repair feedback, and Phaethon kept Qwen3.5 9B Q4_K_M before the Stage 1 `IQ4_XS` upgrade.
 - [Qwen3.6 35B A3B trial](qwen36.md): Solved all 5 JavaScript tasks on the first attempt at 8K context, but left only 181 MiB of free RAM, so I dropped it.

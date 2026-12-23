@@ -11,7 +11,7 @@ const root = path.dirname(__dirname)
 const suites = path.join(__dirname, 'suites')
 const runs = path.join(__dirname, 'runs')
 const control = path.join(root, 'bin', 'control.ps1')
-const help = 'chariot skill | research TERM | find TERM [DIR] | screen PROMPT [IMAGE] | diagnose FILE | list | new NAME | run NAME [--no-ai] | show [ID] | explain ID'
+const help = 'chariot skill | research TERM | research --index | research --semantic QUESTION | research --keywords TERMS | find TERM [DIR] | screen PROMPT [IMAGE] | diagnose FILE | list | new NAME | run NAME [--no-ai] | show [ID] | explain ID'
 
 function suitePath(name) {
   if (!/^[a-z][a-z0-9_-]{0,47}$/.test(name ?? '')) throw Error(help)
@@ -209,6 +209,15 @@ function main(args) {
   fs.mkdirSync(runs, { recursive: true })
   if (action === 'skill' && !name) {
     console.log(fs.readFileSync(path.join(__dirname, 'SKILL.md'), 'utf8'))
+  } else if (action === 'research' && (
+    (name === '--index' && args.length === 2) ||
+    (['--semantic', '--keywords'].includes(name) && args.length === 3 && option.trim())
+  )) {
+    const search = path.join(__dirname, 'chariot-search.exe')
+    if (!fs.existsSync(search)) throw Error('Install chariot-search.exe beside run.cjs for ranked search.')
+    const result = spawnSync(search, args.slice(1), { stdio: 'inherit', windowsHide: true })
+    if (result.error) throw result.error
+    if (result.status !== 0) process.exitCode = 2
   } else if (action === 'research' && args.length === 2 && name.trim()) {
     research(name)
   } else if (action === 'find' && (args.length === 2 || args.length === 3) && name.trim()) {

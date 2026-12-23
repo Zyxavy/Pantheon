@@ -1,6 +1,6 @@
 # Helios local model optimizations
 
-Measured optimization trials for Circe, Phaethon, and Chariot on [Helios](../devices/helios/README.md) using Windows CUDA [llama.cpp b13597](../setup/helios.md) on an NVIDIA GeForce RTX 4050 Laptop GPU (6,141 MiB VRAM). All runs used 16,384 context, Q8 KV caches, Flash Attention on, `--fit-target 384`, `--jinja`, `--reasoning off`, `--cache-prompt --cache-ram 512`, one slot, and temperature zero on AC power.
+Measured optimization trials for Circe, Phaethon, and Chariot on [Helios](../devices/helios/README.md) using Windows CUDA [llama.cpp b13597](../setup/helios.md) on an NVIDIA GeForce RTX 4050 Laptop GPU (6,141 MiB VRAM). Stages 1 through 4 used 16,384 context, Q8 KV caches, Flash Attention on, `--fit-target 384`, `--jinja`, `--reasoning off`, `--cache-prompt --cache-ram 512`, one slot, and temperature zero on AC power.
 
 ## Stage 1: Phaethon quantization comparison
 
@@ -78,3 +78,21 @@ On 23 December 2026 I added [mmproj-BF16.gguf](https://huggingface.co/unsloth/Qw
 
 - **Adopt `mmproj-BF16.gguf` for Circe and `chariot screen`.** Circe stays inside 6 GB VRAM with 1,865 MiB free, keeps text-only decode within 1.6% of baseline (56.09 vs 57.00 tok/s), and answered all five UI screenshot checks (home dashboard, HTTP 503 error dialog, empty list, session-expired login modal, and 98% storage warning banner) accurately in a median 3.31 seconds.
 - **Physical Android capture remains a one-device check.** The ADB zero-device guard passed cleanly; live `adb exec-out screencap -p` capture needs one connected device run.
+
+## Stage 5 CPU search
+
+We tested [Rust search in Chariot](../setup/chariot.md#search-a-large-repository) on a private project with 1,699 tracked files. The tool indexed 1,098 source and Markdown files. We chose ten Kotlin implementation files and wrote one question per file before ranking. A hit means the target file appeared in the first five results. The questions came from source inspection, so this trial measures known targets. It does not establish recall on unseen projects.
+
+| Search method | Top five hits | Median query time |
+| --- | ---: | ---: |
+| Literal Git search for the whole question | 0/10 | 153 ms |
+| BM25 with split identifiers | 4/10 | 353 ms |
+| BM25 plus Qwen3 embeddings | 10/10 | 2,370 ms |
+
+The hybrid search ranked eight targets first. The other two ranked second and fourth. Literal search had a disadvantage because we supplied whole questions. A developer who knows the symbol can search for it directly. We scored files only. We did not measure answer quality or cloud token savings.
+
+The first prototype took 182 seconds to embed the outlines. A separate pass took 3.28 seconds to build the searchable snapshot with those embeddings in place. The embedding server reached about 1.18 GiB of peak working memory. GPU samples showed 0 MiB before and during indexing. The search tool uses CPU inference with GPU offload disabled.
+
+Each timed hybrid query started a fresh server against the existing index. The main runtime took 3.65 seconds at the median. A separate folder with just the CPU libraries brought the median below the three-second target. All ten queries finished in 2.14 to 2.74 seconds. One check through the installed Chariot command took 2.61 seconds and returned the expected file first.
+
+Keep hybrid search optional. Use it when you know the behavior and need to locate its implementation. The index stores file outlines for embeddings, so a change inside a function can affect keyword ranking without changing its embedding.

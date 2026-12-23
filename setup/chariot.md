@@ -64,6 +64,45 @@ Circe receives up to 16 matching lines from tracked files under the current Git 
 
 Phaethon receives counts and up to four failures, or the last 4 KiB of a UTF-8 log for `diagnose`. Use a sanitized excerpt when logs contain private data. Chariot sends this material to the local llama.cpp server without shell tools. The controller reuses a warm server for the requested assistant and swaps an idle Chariot server when switching between Circe and Phaethon. A newly started server stays warm with prompt caching and unloads weights automatically after 600 idle seconds. Chariot never interrupts a manually started session of the other assistant. If a manual session is active, stop it or retry later. Model explanations can be wrong. The scripts own the recorded evidence.
 
+## Search a large repository
+
+Run these commands in the Git directory you want to search.
+
+```powershell
+chariot research --index
+chariot research --semantic "Where does the app retry a failed upload?"
+chariot research --keywords "upload retry"
+```
+
+The first ranked search builds the index if you skip `--index`. Use `--index` to force a rescan. Both modes need the embedding model to build the index. A keyword query against a current index starts no model. For an exact string, keep using `chariot research "literal term"`.
+
+[Chariot Search](../projects/chariot-search/src/main.rs) reads tracked UTF-8 source and Markdown files up to 512 KiB under the current directory. It skips symlinks and uses a list of supported extensions. It checks the Git index and working tree diff on each query. Changes trigger a rescan that reuses embeddings for unchanged outlines.
+
+The Rust program ranks whole files. BM25 scores words in paths and file contents. The CPU model embeds the path and up to 16 declaration names or Markdown headings. Reciprocal rank fusion combines the two lists. Each result shows one line with keyword overlap or the first line if no words match. Check the implementation before citing a result. The tool can miss behavior inside long functions.
+
+The tool starts a temporary local embedding server and stops it after use. It sends no queries to cloud providers. It stores paths, token counts and embeddings under `$ModelRoot\chariot\index`. Treat that directory as private. Old embeddings can survive file deletion. Remove the project cache when you retire a project.
+
+### Install ranked search
+
+Use the [Helios runtime](helios.md) and Rust with Cargo. Run the following from the Pantheon root after installing Chariot. Download [Qwen3-Embedding-0.6B-Q8_0.gguf](https://huggingface.co/Qwen/Qwen3-Embedding-0.6B-GGUF/blob/main/Qwen3-Embedding-0.6B-Q8_0.gguf) into `$ModelRoot`. The CPU folder below uses the Helios build of llama.cpp. Choose the matching CPU libraries on other machines. Without that folder the tool uses the main runtime with GPU offload disabled.
+
+```powershell
+$model = Join-Path $ModelRoot 'Qwen3-Embedding-0.6B-Q8_0.gguf'
+if ((Get-FileHash $model).Hash -ne '06507c7b42688469c4e7298b0a1e16deff06caf291cf0a5b278c308249c3e439') {
+    throw 'Unexpected embedding model checksum'
+}
+$env:CARGO_TARGET_DIR = Join-Path $ModelRoot 'tmp\search-target'
+cargo build --locked --release --manifest-path projects/chariot-search/Cargo.toml
+if ($LASTEXITCODE) { throw 'Rust build failed' }
+Copy-Item "$env:CARGO_TARGET_DIR\release\chariot-search.exe" "$ModelRoot\chariot"
+$cpu = New-Item -ItemType Directory -Force "$ModelRoot\chariot\cpu"
+Get-ChildItem "$ModelRoot\runtime" -File |
+    Where-Object Name -Match '^(llama-server\.exe|ggml(-base|-cpu-alderlake|-cpu-x64)?\.dll|libomp\.dll|llama(-common|-server-impl)?\.dll|mtmd\.dll)$' |
+    Copy-Item -Destination $cpu.FullName
+```
+
+Refresh the CPU folder when you update llama.cpp. See the [Stage 5 measurements](../benchmarks/helios-optimization.md#stage-5-cpu-search) for the tradeoffs.
+
 ## Install on another Windows setup
 
 Start with the [Helios model setup](helios.md). I tested Node.js 26.13.0 and Windows PowerShell. Set `$ModelRoot` to the existing private model directory outside the checkout. Keep its private model profiles, key and state files in place. Run these commands from the repository root after reviewing any existing files they replace.
