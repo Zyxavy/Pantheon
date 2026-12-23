@@ -24,3 +24,22 @@ On 23 December 2026 I compared [Qwen3.5-9B-UD-Q3_K_XL.gguf](https://huggingface.
 - **Adopt `Qwen3.5-9B-IQ4_XS.gguf` for Phaethon.** It raised prompt speed by 37.1% and decode speed by 33.4%, cut median reply time by 29.9%, passed 10 of 10 tool calls and 32 of 32 coding assertions, and was the only candidate to pass all 3 of 3 OpenCode permission-denial checks (stopping after one rejected shell call with `Denied`).
 - **Reject `Qwen3.5-9B-UD-Q3_K_XL.gguf`.** Although it reached 32.94 tokens/s decode and passed all coding and tool-call checks, it failed 3 of 3 OpenCode permission-denial checks by retrying rejected shell calls and replying in prose instead of stopping.
 - **Cleanup.** Deleted the unused `Q4_K_M` and `UD-Q3_K_XL` GGUF files from `$ModelRoot` and updated [control.ps1](../devices/helios/bin/control.ps1) to load `Qwen3.5-9B-IQ4_XS.gguf`.
+
+## Stage 2: Zero-VRAM speculative decoding (`ngram-mod`)
+
+On 23 December 2026 I compared the baseline server flags against adding `--spec-type ngram-mod` on both Circe (`Qwen3.5-4B-Q4_K_M`) and Phaethon (`Qwen3.5-9B-IQ4_XS`). Each configuration ran three five-prompt workloads: research citation summaries, failure-log diagnoses, and targeted JavaScript function edits.
+
+| Assistant | Workload | Baseline median | `ngram-mod` median | Latency delta | Baseline pass | `ngram-mod` pass |
+| --- | --- | ---: | ---: | ---: | ---: | ---: |
+| Circe 4B | Research citations | 1,844 ms (56.77 tok/s) | 1,841 ms (56.66 tok/s) | -0.2% | 5/5 | 5/5 |
+| Circe 4B | Failure-log diagnosis | 1,830 ms (56.00 tok/s) | 1,807 ms (56.95 tok/s) | -1.3% | 5/5 | 5/5 |
+| Circe 4B | Targeted code edits | 1,427 ms (56.89 tok/s) | 1,267 ms (66.98 tok/s) | -11.2% | 4/5 | 4/5 |
+| Phaethon 9B | Research citations | 2,780 ms (31.37 tok/s) | 2,781 ms (31.30 tok/s) | +0.0% | 5/5 | 5/5 |
+| Phaethon 9B | Failure-log diagnosis | 2,852 ms (31.43 tok/s) | 2,852 ms (31.37 tok/s) | 0.0% | 5/5 | 5/5 |
+| Phaethon 9B | Targeted code edits | 2,672 ms (31.49 tok/s) | 2,299 ms (31.43 tok/s) | -14.0% | 4/5 | 3/5 |
+
+### Findings and decision
+
+- **Reject `--spec-type ngram-mod`.** The flag improved latency by more than 10% only on targeted code edits (-11.2% on Circe and -14.0% on Phaethon). On research summaries and failure-log diagnoses, median latency stayed within 1.3% of baseline.
+- **Quality regression on Phaethon.** Phaethon dropped from 4 of 5 to 3 of 5 passing code edits with `ngram-mod` enabled, failing the zero-regression gate.
+- **No controller change.** [control.ps1](../devices/helios/bin/control.ps1) keeps speculative decoding disabled.
