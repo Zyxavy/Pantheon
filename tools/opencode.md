@@ -1,7 +1,7 @@
 # OpenCode
 
-I run OpenCode through [T3 Code](../setup/t3-code.md) on all three machines. On Hermes, I use OpenCode 2.5.1 in WSL.
+I run OpenCode through [T3 Code](../setup/t3-code.md) on Atlas, Helios, and Hermes.
 
-On [Helios](../devices/helios/README.md), I configured two [primary agents](https://opencode.ai/docs/agents/) with a local llama.cpp server. [Circe](../projects/circe/README.md) searches and reads files. [Phaethon](../projects/phaethon/README.md) can also propose commands and edits for approval. The [Windows launchers](../setup/helios.md) keep web search off by default. Switch agents explicitly and keep background tasks on the active model.
+On [Helios](../devices/helios/README.md), two [primary agents](https://opencode.ai/docs/agents/) share a local llama.cpp setup. [Circe](../projects/circe/README.md) searches and reads files, while [Phaethon](../projects/phaethon/README.md) can also propose commands and edits for approval. The [Windows launchers](../setup/helios.md) start with web search off.
 
-For [Pan](../projects/pan/README.md), I use a project-specific connection to llama.cpp. The profile asks for approval before commands and web searches. T3 adds its own tools and permissions. A [local plugin](../projects/pan/SPEC.md#63-limit-the-tools-in-each-request) filters the tool definitions that OpenCode sends to Pan. The [16K tests](../benchmarks/pan.md#stage-63-at-16k) cover searches with the plugin active and automatic summaries off.
+On Hermes, [Pan](../projects/pan/README.md) connects to a local Windows llama.cpp server from a private `~/Pan` workspace. Its profile asks before running shell commands, edits, web searches, or page fetches. A [local plugin](../projects/pan/SPEC.md#63-limit-the-tools-in-each-request) filters tool definitions to keep requests inside Pan's 16,384-token window, as measured in the [16K benchmarks](../benchmarks/pan.md#stage-63-at-16k).
