@@ -11,11 +11,52 @@ const root = path.dirname(__dirname)
 const suites = path.join(__dirname, 'suites')
 const runs = path.join(__dirname, 'runs')
 const control = path.join(root, 'bin', 'control.ps1')
-const help = 'chariot skill | research TERM | research --index | research --semantic QUESTION | research --keywords TERMS | find TERM [DIR] | screen PROMPT [IMAGE] | diagnose FILE | list | new NAME | run NAME [--no-ai] | show [ID] | explain ID'
+const help = 'chariot skill | research TERM | research --index | research --semantic QUESTION | research --keywords TERMS | find TERM [DIR] | screen PROMPT [IMAGE] | diagnose FILE | init | list | new [project:]NAME | run NAME [--no-ai] | show [ID] | explain ID'
 
-function suitePath(name) {
-  if (!/^[a-z][a-z0-9_-]{0,47}$/.test(name ?? '')) throw Error(help)
-  return path.join(suites, name + '.test.cjs')
+const validName = /^[a-z][a-z0-9_-]{0,47}$/
+
+function projectRoot() {
+  const git = spawnSync('git', ['rev-parse', '--show-toplevel'], {
+    encoding: 'utf8', windowsHide: true, timeout: 5000
+  })
+  if (git.status === 0) return path.resolve(git.stdout.trimEnd())
+  for (let dir = process.cwd(); ; dir = path.dirname(dir)) {
+    if (fs.existsSync(path.join(dir, '.git'))) throw Error('Cannot resolve Git root.')
+    if (fs.existsSync(path.join(dir, '.agents', 'chariot', 'suites'))) return dir
+    if (dir === path.dirname(dir)) return process.cwd()
+  }
+}
+
+function projectSuites(dir, create = false) {
+  for (const part of ['.agents', 'chariot', 'suites']) {
+    dir = path.join(dir, part)
+    let stat = fs.lstatSync(dir, { throwIfNoEntry: false })
+    if (!stat && create) {
+      fs.mkdirSync(dir)
+      stat = fs.lstatSync(dir)
+    }
+    if (!stat) return null
+    if (!stat.isDirectory()) throw Error('Expected a real directory at ' + dir)
+  }
+  return dir
+}
+
+function suitePath(name, project) {
+  const local = name.startsWith('project:')
+  const base = local ? name.slice(8) : name
+  if (!validName.test(base)) throw Error(help)
+  const dir = local ? projectSuites(project) : suites
+  if (!dir) throw Error('Run chariot init before adding project suites.')
+  return path.join(dir, base + '.test.cjs')
+}
+
+function listSuites(dir, prefix = '') {
+  for (const file of fs.readdirSync(dir, { withFileTypes: true })) {
+    const base = file.name.slice(0, -9)
+    if (file.isFile() && file.name.endsWith('.test.cjs') && validName.test(base)) {
+      console.log(prefix + base)
+    }
+  }
 }
 
 function save(file, data) {
@@ -25,16 +66,17 @@ function save(file, data) {
 }
 
 function execute(name) {
-  const file = suitePath(name)
-  if (!fs.existsSync(file)) throw Error('Unknown suite. Use chariot list.')
+  const project = projectRoot()
+  const file = suitePath(name, project)
+  if (!fs.lstatSync(file, { throwIfNoEntry: false })?.isFile()) throw Error('Unknown suite. Use chariot list.')
   const started = new Date().toISOString()
   const id = started.replace(/[-:.]/g, '') + '-' + randomUUID().slice(0, 8)
   const reporter = pathToFileURL(path.join(__dirname, 'reporter.cjs')).href
   const result = spawnSync(process.execPath, ['--test', '--test-reporter=' + reporter, file], {
-    cwd: __dirname, windowsHide: true, encoding: 'utf8', timeout: 300000,
+    cwd: name.startsWith('project:') ? project : __dirname, windowsHide: true, encoding: 'utf8', timeout: 300000,
     env: { ...process.env, TEMP: path.join(root, 'tmp'), TMP: path.join(root, 'tmp') }
   })
-  const record = { id, name, started, finished: new Date().toISOString(), testExit: result.status }
+  const record = { id, name, project, started, finished: new Date().toISOString(), testExit: result.status }
   let report
   try { report = JSON.parse(result.stdout) } catch { /* No complete report. */ }
   if (!report?.counts || ![0, 1].includes(result.status) || report.success !== (result.status === 0)) {
@@ -50,7 +92,15 @@ function execute(name) {
 }
 
 function load(id) {
-  if (!id) id = fs.readdirSync(runs).filter(f => f.endsWith('.json')).sort().at(-1)?.slice(0, -5)
+  if (!id) {
+    const project = projectRoot()
+    const files = fs.readdirSync(runs).filter(f => /^\d{8}T\d{9}Z-[a-f0-9]{8}\.json$/.test(f))
+    for (const file of files.sort().reverse()) {
+      const record = load(file.slice(0, -5))
+      if (record.project === project) return record
+    }
+    throw Error('No receipt here. Use chariot show ID for a specific run.')
+  }
   if (!/^\d{8}T\d{9}Z-[a-f0-9]{8}$/.test(id ?? '')) throw Error('No matching receipt.')
   return JSON.parse(fs.readFileSync(path.join(runs, id + '.json'), 'utf8'))
 }
@@ -226,12 +276,14 @@ function main(args) {
     inspectScreen(name, option)
   } else if (action === 'diagnose' && args.length === 2) {
     diagnose(name)
-  } else if (action === 'list' && !name) {
-    for (const file of fs.readdirSync(suites)) {
-      if (file.endsWith('.test.cjs')) console.log(file.slice(0, -9))
-    }
+  } else if (action === 'init' && args.length === 1) {
+    console.log(projectSuites(projectRoot(), true))
+  } else if (action === 'list' && args.length === 1) {
+    listSuites(suites)
+    const dir = projectSuites(projectRoot())
+    if (dir) listSuites(dir, 'project:')
   } else if (action === 'new' && args.length === 2) {
-    const file = suitePath(name)
+    const file = suitePath(name, projectRoot())
     fs.writeFileSync(file, "const test = require('node:test')\nconst assert = require('node:assert/strict')\n\ntest.todo('Add a real check')\n", { flag: 'wx' })
     console.log(file)
   } else if (action === 'run' && name && (args.length === 2 || (args.length === 3 && option === '--no-ai'))) {

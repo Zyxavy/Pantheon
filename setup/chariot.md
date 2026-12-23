@@ -34,11 +34,24 @@ The smoke suite checks two synthetic examples. The Android suite needs ADB and e
 
 Failures take precedence over skips. Node can return 0 when all tests skip. Use the Chariot exit code for automation. The receipt includes the original Node exit code, counts, timing and failure details. The launcher limits a suite to five minutes.
 
-`chariot show` displays the newest receipt. Supply a receipt ID to retrieve a specific run. Use `chariot explain ID` to ask Phaethon about a saved failure without rerunning tests. A model outage leaves the saved result intact. Use `--no-ai` when a failure should stay out of model context.
+`chariot show` displays the newest receipt for the current project. Older receipts without a project still work by ID. Supply a receipt ID to retrieve a specific run. Use `chariot explain ID` to ask Phaethon about a saved failure without rerunning tests. A model outage leaves the saved result intact. Use `--no-ai` when a failure should stay out of model context.
 
-## Add a project
+## Add project suites
 
-Run `chariot new orders`. The command prints the path to a private Node test file. It refuses to overwrite a suite. Use a unique lowercase name per project. Replace the unfinished test with assertions or a call to an existing runner. This example calls a project's Node tests using an environment variable for its location.
+Keep one Chariot installation on the machine. Each repository can share small test adapters in `.agents/chariot/suites/`. Keep receipts, logs, models and machine settings outside the checkout.
+
+Start with `chariot list`. Names such as `smoke` and `android` refer to the shared installation. A name such as `project:unit` refers to this checkout. Listing suites never runs them. Read unfamiliar adapters before running them. They have your shell permissions.
+
+If no suite matches, check the project's guide and CI scripts. Run the existing test command directly for a one-off check. For repeat use, wrap that same command in a project suite.
+
+```powershell
+chariot init
+chariot new project:unit
+```
+
+Chariot uses the Git root even from a subdirectory. Outside Git it looks for the nearest existing suite directory. For a new standalone project, run `chariot init` at its root. The command creates the directory. The starter at `.agents/chariot/suites/unit.test.cjs` reports incomplete until you replace its placeholder. Chariot refuses to overwrite an existing file.
+
+This example calls a specific Node test file relative to the project root. Use the project's actual test command and explicit arguments. Avoid a recursive test discovery command that could run the adapter itself.
 
 ```js
 const test = require('node:test')
@@ -46,17 +59,17 @@ const assert = require('node:assert/strict')
 const { spawnSync } = require('node:child_process')
 
 test('order service tests', () => {
-  const cwd = process.env.ORDERS_ROOT
-  assert.ok(cwd, 'Set ORDERS_ROOT to the project directory')
-  const result = spawnSync(process.execPath, ['--test'], {
-    cwd, timeout: 180000, windowsHide: true, stdio: 'ignore'
+  const result = spawnSync(process.execPath, ['--test', 'tests/orders.test.cjs'], {
+    timeout: 180000, windowsHide: true, stdio: 'ignore'
   })
   if (result.error) throw result.error
   assert.equal(result.status, 0, 'The order service tests failed')
 })
 ```
 
-Set `ORDERS_ROOT` in the launching shell and run `chariot run orders`. This adapter counts the external command as one check. For individual counts, register each test with Node's test runner. Use fixed commands with explicit arguments and timeouts. Keep credentials and device details out of assertion messages. Suites run with your Windows permissions.
+Run `chariot run project:unit --no-ai` and check the receipt. This adapter counts the whole command as one check. Use the underlying runner for individual test counts. Keep credentials and device details out of assertions.
+
+For a private machine-wide suite, use `chariot new orders` and `chariot run orders`. Global suites run in the Chariot installation directory.
 
 ## Research and diagnosis
 
