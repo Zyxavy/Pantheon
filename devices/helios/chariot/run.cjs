@@ -11,7 +11,7 @@ const root = path.dirname(__dirname)
 const suites = path.join(__dirname, 'suites')
 const runs = path.join(__dirname, 'runs')
 const control = path.join(root, 'bin', 'control.ps1')
-const help = 'chariot skill | research TERM | find TERM [DIR] | diagnose FILE | list | new NAME | run NAME [--no-ai] | show [ID] | explain ID'
+const help = 'chariot skill | research TERM | find TERM [DIR] | screen PROMPT [IMAGE] | diagnose FILE | list | new NAME | run NAME [--no-ai] | show [ID] | explain ID'
 
 function suitePath(name) {
   if (!/^[a-z][a-z0-9_-]{0,47}$/.test(name ?? '')) throw Error(help)
@@ -147,6 +147,44 @@ function findFiles(term, dir) {
   if (timedOut) console.log('Warning: Directory walk reached the 10-second limit.')
 }
 
+function inspectScreen(prompt, imageArg) {
+  const cleanPrompt = (prompt ?? '').trim()
+  if (!cleanPrompt || cleanPrompt.length > 2000) throw Error('Provide a concise question for screen inspection.')
+  const tmpDir = path.join(root, 'tmp')
+  fs.mkdirSync(tmpDir, { recursive: true })
+  const ext = imageArg ? path.extname(imageArg).toLowerCase() : '.png'
+  if (!['.png', '.jpg', '.jpeg', '.webp'].includes(ext)) throw Error('Supported image formats: .png, .jpg, .jpeg, .webp')
+  const tempImg = path.join(tmpDir, 'screen-' + randomUUID() + ext)
+  try {
+    if (imageArg) {
+      if (!fs.existsSync(imageArg) || !fs.statSync(imageArg).isFile()) throw Error('Image file not found.')
+      fs.copyFileSync(imageArg, tempImg)
+    } else {
+      const devs = spawnSync('adb', ['devices'], { windowsHide: true, encoding: 'utf8', timeout: 10000 })
+      if (devs.error || devs.status !== 0) throw Error('ADB unavailable. Connect an authorized device or pass an image file path.')
+      const online = (devs.stdout ?? '').split(/\r?\n/).slice(1).map(l => l.trim()).filter(l => /\tdevice$/.test(l))
+      if (online.length !== 1) throw Error(`Expected 1 authorized ADB device, found ${online.length}. Connect one device or pass an image file path.`)
+      const cap = spawnSync('adb', ['exec-out', 'screencap', '-p'], { windowsHide: true, timeout: 15000, maxBuffer: 25 * 1024 * 1024 })
+      if (cap.error || cap.status !== 0 || !cap.stdout?.length) throw Error('Failed to capture Android screenshot via ADB.')
+      fs.writeFileSync(tempImg, cap.stdout)
+    }
+    const reply = spawnSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-File',
+      control, 'circe', 'vision', '-ImagePath', tempImg], {
+      input: cleanPrompt, encoding: 'utf8', windowsHide: true, cwd: root, timeout: 240000
+    })
+    const note = stripVTControlCharacters(reply.stdout ?? '').trim()
+    if (reply.status !== 0 || !note) {
+      const err = stripVTControlCharacters(reply.stderr ?? '').trim()
+      console.error(err || 'Local vision model unavailable. Check circe status and mmproj-Qwen3.5-4B.gguf.')
+      process.exitCode = 2
+      return
+    }
+    console.log('circe vision:', note)
+  } finally {
+    try { if (fs.existsSync(tempImg)) fs.unlinkSync(tempImg) } catch {}
+  }
+}
+
 function diagnose(file) {
   const fd = fs.openSync(file, 'r')
   try {
@@ -175,6 +213,8 @@ function main(args) {
     research(name)
   } else if (action === 'find' && (args.length === 2 || args.length === 3) && name.trim()) {
     findFiles(name, option)
+  } else if (action === 'screen' && (args.length === 2 || args.length === 3) && name.trim()) {
+    inspectScreen(name, option)
   } else if (action === 'diagnose' && args.length === 2) {
     diagnose(name)
   } else if (action === 'list' && !name) {

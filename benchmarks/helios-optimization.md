@@ -59,3 +59,22 @@ On 23 December 2026 I compared `--reasoning off` against `--reasoning on --reaso
 - **Keep `--reasoning off` for Phaethon.** Both bounded budgets cut total accuracy from 8 of 10 to 7 of 10 while multiplying median latency by 2.5 times at 256 tokens and 4.6 times at 512 tokens.
 - **Root-cause diagnosis already saturated.** Phaethon passed 5 of 5 root-cause prompts with thinking off in a median 2.39 seconds.
 - **No controller or Chariot change.** [control.ps1](../devices/helios/bin/control.ps1) keeps `--reasoning off` for both Circe and Phaethon, and Chariot does not add a `--think` flag.
+
+## Stage 4: Local screenshot inspection on Circe (`mmproj`)
+
+On 23 December 2026 I added [mmproj-BF16.gguf](https://huggingface.co/unsloth/Qwen3.5-4B-GGUF/blob/main/mmproj-BF16.gguf) (`675.6 MB`) to Circe as `$ModelRoot\mmproj-Qwen3.5-4B.gguf` after SHA-256 verification. [control.ps1](../devices/helios/bin/control.ps1) passes `--mmproj` to Circe automatically when the file exists and never attaches a projector to Phaethon 9B. [run.cjs](../devices/helios/chariot/run.cjs) adds `chariot screen "question" [image]` to capture a connected Android device via `adb exec-out screencap -p` or inspect a local PNG, JPG, or WebP screenshot, deleting its temporary copy under `$ModelRoot\tmp\` after each call.
+
+| Metric | Circe text-only baseline | Circe with `mmproj-BF16` | Delta |
+| --- | ---: | ---: | ---: |
+| Startup | 6.19 s | 10.34 s | +4.15 s |
+| VRAM used / free | 3,171 / ~2,750 MiB | 4,057 / 1,865 MiB | +886 MiB |
+| Text prompt speed | 2,563 tok/s | 2,343.9 tok/s | -8.5% |
+| Text decode speed | 57.00 tok/s | 56.09 tok/s | -1.6% |
+| 5 synthetic mobile UI screens | n/a | 5/5 accurate, 3.31 s median (2.96 to 3.55 s) | New capability |
+| ADB zero-device guard | n/a | Exit 2 with clear message | Verified |
+| Leftover temp screenshots | n/a | 0 files | Verified |
+
+### Findings and decision
+
+- **Adopt `mmproj-BF16.gguf` for Circe and `chariot screen`.** Circe stays inside 6 GB VRAM with 1,865 MiB free, keeps text-only decode within 1.6% of baseline (56.09 vs 57.00 tok/s), and answered all five UI screenshot checks (home dashboard, HTTP 503 error dialog, empty list, session-expired login modal, and 98% storage warning banner) accurately in a median 3.31 seconds.
+- **Physical Android capture remains a one-device check.** The ADB zero-device guard passed cleanly; live `adb exec-out screencap -p` capture needs one connected device run.

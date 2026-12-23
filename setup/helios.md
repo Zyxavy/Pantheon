@@ -19,7 +19,7 @@ Setting process-scoped temp, CUDA cache, and OpenCode data directories isolates 
 ## Downloads and verification
 
 1. Download the Windows x64 CUDA 12.4 build and matching CUDA runtime archive from [llama.cpp b13597](https://github.com/ggml-org/llama.cpp/releases/tag/b13597). Extract both into `$ModelRoot\runtime` and confirm `llama-server.exe --list-devices` lists the NVIDIA GPU.
-2. Download `Qwen3.5-4B-Q4_K_M.gguf` from [Qwen3.5 4B GGUF](https://huggingface.co/unsloth/Qwen3.5-4B-GGUF/tree/main) and `Qwen3.5-9B-IQ4_XS.gguf` from [Qwen3.5 9B GGUF](https://huggingface.co/unsloth/Qwen3.5-9B-GGUF/tree/main). Neither assistant needs a vision projector.
+2. Download `Qwen3.5-4B-Q4_K_M.gguf` and optional `mmproj-BF16.gguf` (saved as `mmproj-Qwen3.5-4B.gguf` for `chariot screen`) from [Qwen3.5 4B GGUF](https://huggingface.co/unsloth/Qwen3.5-4B-GGUF/tree/main), plus `Qwen3.5-9B-IQ4_XS.gguf` from [Qwen3.5 9B GGUF](https://huggingface.co/unsloth/Qwen3.5-9B-GGUF/tree/main). Do not attach a vision projector to Phaethon 9B on 6 GB VRAM.
 3. Verify each archive and GGUF with PowerShell `Get-FileHash` against the publisher SHA-256 digest. If a transfer stalls, resume in 16 MiB chunks and verify the assembled digest before use.
 
 ## Server and OpenCode settings

@@ -6,7 +6,7 @@ Chariot runs a named suite and saves a receipt before any model sees the results
 
 | Task | Owner | Entry point |
 | --- | --- | --- |
-| File and documentation research | Circe | `chariot research "billing"` or `chariot find "SPEC"` |
+| File and documentation research | Circe | `chariot research "billing"`, `chariot find "SPEC"`, or `chariot screen "Any error dialog?"` |
 | Automated test execution | Chariot scripts | `chariot run smoke` |
 | Log interpretation and troubleshooting | Phaethon | `chariot diagnose "build.log"` |
 | Large independent investigations | OpenCode, optional | Ask the parent agent to delegate a bounded investigation with a short evidence report. |
@@ -60,7 +60,7 @@ Set `ORDERS_ROOT` in the launching shell and run `chariot run orders`. This adap
 
 ## Research and diagnosis
 
-Circe receives up to 16 matching lines from tracked files under the current Git directory. The search ignores case and treats the term literally. Check cited lines against the source. Use `chariot find "fragment" [dir]` for deterministic filename lookups without model tokens. When Everything is running and portable `es.exe` is placed at `$ModelRoot\tools\es\es.exe`, `chariot find` queries Everything directly; otherwise it falls back to a bounded 10-second directory walk capped at 20 matches. For public web research use the [optional OpenCode web profile](helios.md#server-and-opencode-settings) and approve the query separately.
+Circe receives up to 16 matching lines from tracked files under the current Git directory. The search ignores case and treats the term literally. Check cited lines against the source. Use `chariot find "fragment" [dir]` for deterministic filename lookups without model tokens. When Everything is running and portable `es.exe` is placed at `$ModelRoot\tools\es\es.exe`, `chariot find` queries Everything directly; otherwise it falls back to a bounded 10-second directory walk capped at 20 matches. Use `chariot screen "question" [image]` when `$ModelRoot\mmproj-Qwen3.5-4B.gguf` is installed to inspect either a live Android screenshot captured via `adb exec-out screencap -p` (requiring exactly one authorized device) or a local PNG, JPG, or WebP file; temporary copies under `$ModelRoot\tmp\` are deleted after each call. For public web research use the [optional OpenCode web profile](helios.md#server-and-opencode-settings) and approve the query separately.
 
 Phaethon receives counts and up to four failures, or the last 4 KiB of a UTF-8 log for `diagnose`. Use a sanitized excerpt when logs contain private data. Chariot sends this material to the local llama.cpp server without shell tools. The controller reuses a warm server for the requested assistant and swaps an idle Chariot server when switching between Circe and Phaethon. A newly started server stays warm with prompt caching and unloads weights automatically after 600 idle seconds. Chariot never interrupts a manually started session of the other assistant. If a manual session is active, stop it or retry later. Model explanations can be wrong. The scripts own the recorded evidence.
 
