@@ -19,7 +19,8 @@ I use [T3 Code](setup/t3-code.md) to run [OpenCode](tools/opencode.md), [Codex](
 - **Helios local models.** Follow the [Helios setup guide](setup/helios.md) to run Circe and Phaethon on Windows with llama.cpp and OpenCode. See the [Helios benchmarks](benchmarks/README.md#helios-comparison) for generation speed and offline tasks.
 - **Hermes local assistant.** Use the [Pan controller](projects/pan/README.md) to manage a Windows llama.cpp server from Debian WSL. On battery, Pan generated about 25 tokens per second on the Intel Arc 130V. See the [Hermes benchmarks](benchmarks/pan.md) for latency, memory, NPU ranking, and tool reliability.
 - **Hermes Windows recovery.** Use [bootstrap.ps1](bootstrap.ps1) and the [Hermes recovery guide](devices/hermes/recovery.md) to restore WSL 2, Debian, desktop tools, and optional SDKs.
-[Workflow D](setup/workflow-d.md) runs named test suites on Helios. Circe searches project documentation and Phaethon diagnoses failures. The guide covers adding a project and using the shared skill in T3 Code.
+- **Helios Windows recovery.** Use [bootstrap.ps1](bootstrap.ps1) with `-Device Helios` and the [Helios recovery guide](devices/helios/recovery.md) to restore native Windows development tools, shared desktop configurations, CUDA local models, Chariot, and optional Android or Flutter SDKs.
+[Chariot](setup/chariot.md) runs named test suites on Helios. Circe searches project documentation and Phaethon diagnoses failures. The guide covers adding a project and using the shared skill in T3 Code.
 
 I tested Circe and Phaethon on Windows with llama.cpp and OpenCode. The [Helios setup guide](setup/helios.md) explains how I installed them. The [benchmarks](benchmarks/README.md#helios-comparison) cover generation speed and offline tasks.
 

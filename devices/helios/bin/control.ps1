@@ -98,10 +98,10 @@ function Start-LocalServer([string]$Owner = 'manual') {
 }
 
 function Invoke-LocalSummary {
-    # Reuse the requested server when warm, swap idle workflow-d servers, and never interrupt a manual session of the other assistant.
+    # Reuse the requested server when warm, swap idle Chariot servers, and never interrupt a manual session of the other assistant.
     $other = if ($Agent -eq 'circe') { 'phaethon' } else { 'circe' }
     $otherServer = Get-ManagedServer $other
-    if ($otherServer -and $otherServer.Owner -ne 'workflow-d') {
+    if ($otherServer -and $otherServer.Owner -ne 'chariot') {
         throw "A manually started $other session is active. Stop it or retry later."
     }
     [Console]::InputEncoding = [Text.Encoding]::UTF8
@@ -126,7 +126,7 @@ function Invoke-LocalSummary {
     } | ConvertTo-Json -Depth 5 -Compress
     $current = Get-ManagedServer $Agent
     if (!$current) {
-        Start-LocalServer 'workflow-d' | Out-Null
+        Start-LocalServer 'chariot' | Out-Null
     }
     $headers = @{ Authorization = 'Bearer ' + [IO.File]::ReadAllText($key).Trim() }
     $endpoint = $url.AbsoluteUri.TrimEnd('/') + '/chat/completions'

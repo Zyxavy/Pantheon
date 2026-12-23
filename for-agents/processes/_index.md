@@ -2,6 +2,7 @@
 # Processes
 
 - [Helios model switch](helios-model-switch.md) - Exclusively start or stop Circe 4B and Phaethon 9B CUDA servers on Helios (verified)
+- [Helios recovery](helios-recovery.md) - Audit or restore native Windows development tools, shared desktop configurations, CUDA local models, Chariot, and optional mobile SDKs on Helios (verified)
 - [Hermes recovery](hermes-recovery.md) - Audit or restore Windows apps, desktop tiling, WSL 2 Debian, and optional Pan or Android stacks on Hermes (verified)
 - [Pan search and rank](pan-search-and-rank.md) - Execute filename lookup across Windows Everything and Debian WSL with optional Aethalides NPU ranking (verified)
 - [Pan server lifecycle](pan-server-lifecycle.md) - Start, check, toggle, and stop the Windows llama.cpp Vulkan server from Debian WSL (verified)

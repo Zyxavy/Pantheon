@@ -11,7 +11,7 @@ Open the listed cards before modifying any area below. If a card and this index 
 | `projects/pan/opencode/pan-tools.mjs` | [Pan tools plugin](../objects/infrastructure/pan-tools-plugin.md), [Pan](../objects/assistants/pan.md) | `node --test projects/pan/tests/pan-tools.test.mjs`, update `~/Pan/.opencode/plugins/pan-tools.js` |
 | `projects/pan/bin/pan` or `windows/pan.ps1` | [Pan](../objects/assistants/pan.md), [Pan server lifecycle](../processes/pan-server-lifecycle.md) | Verify `pan status`, `pan on`, `pan off` |
 | `devices/helios/bin/*`, `devices/helios/opencode/*`, or `setup/helios.md` | [Helios](../objects/devices/helios.md), [Circe](../objects/assistants/circe.md), [Phaethon](../objects/assistants/phaethon.md), [Helios model switch](../processes/helios-model-switch.md) | `node --test devices/helios/tests/helios-tools.test.mjs`, copy updated scripts to `$ModelRoot\bin\` and `$ModelRoot\.opencode\plugins\` on Helios |
-| `bootstrap.ps1`, `devices/hermes/*`, or `provisioning/*` | [Hermes](../objects/devices/hermes.md), [Hermes bootstrap](../objects/infrastructure/hermes-bootstrap.md), [Hermes recovery](../processes/hermes-recovery.md) | `bash tests/hermes.sh` and `tests/hermes.ps1` |
+| `bootstrap.ps1`, `devices/hermes/*`, `devices/helios/profile.json`, or `provisioning/*` | [Hermes](../objects/devices/hermes.md), [Helios](../objects/devices/helios.md), [Hermes bootstrap](../objects/infrastructure/hermes-bootstrap.md), [Hermes recovery](../processes/hermes-recovery.md), [Helios recovery](../processes/helios-recovery.md) | `bash tests/hermes.sh`, `tests/hermes.ps1`, and `tests/helios.ps1` |
 | Any Markdown doc or `for-agents/` card | [Publish check](../processes/publish-check.md) | `for-agents/_tools/index.py` and `links.py` |
 
 ## Backward impact from outside consumers
@@ -26,7 +26,7 @@ Files outside this checkout point into or copy from Pantheon. Moving or renaming
 | `%LOCALAPPDATA%\Pan\Aethalides\aethalides.py` on Hermes | Manual installed copy | `projects/pan/aethalides.py` |
 | `$HOME/Pan/.opencode/plugins/pan-tools.js` on Hermes | Manual installed copy | `projects/pan/opencode/pan-tools.mjs` |
 | `$HOME/Pan/{opencode.json,AGENTS.md}` on Hermes | Private prompt and schema contract kept in sync | `projects/pan/SPEC.md` |
-| `$ModelRoot\bin\{control.ps1,circe.cmd,phaethon.cmd,workflow-d.cmd}` on Helios | Manual installed copies | `devices/helios/bin/` |
+| `$ModelRoot\bin\{control.ps1,circe.cmd,phaethon.cmd,chariot.cmd}` on Helios | Manual installed copies | `devices/helios/bin/` |
 | `$ModelRoot\.opencode\plugins\helios-tools.js` on Helios | Manual installed copy | `devices/helios/opencode/helios-tools.mjs` |
 | `~/.config/pantheon/shell.sh` on Hermes WSL | Installed copy sourced by `.bashrc` and `.profile` | `provisioning/shell.sh` |
 | `%USERPROFILE%\.wslconfig`, `.config\yasb\`, `komorebi.json`, `whkdrc`, `Pictures\wallpapers\` | Installed copies from bootstrap | `devices/hermes/` |

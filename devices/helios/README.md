@@ -1,6 +1,6 @@
 # Helios
 
-Helios is my Acer laptop running Windows 11. I run [T3 Code](../../setup/t3-code.md) and OpenCode 2.5.1 directly on Windows.
+Helios is my Acer laptop running Windows 11. I run [T3 Code](../../setup/t3-code.md) and OpenCode 2.5.1 directly on Windows. Use [bootstrap.ps1](../../bootstrap.ps1) with `-Device Helios` and the [Helios recovery guide](recovery.md) to rebuild Helios after a reset.
 
 | Component | Hardware |
 | --- | --- |
@@ -12,7 +12,7 @@ Helios is my Acer laptop running Windows 11. I run [T3 Code](../../setup/t3-code
 ## Local assistants
 
 I use [Circe](../../projects/circe/README.md) to search files and [Phaethon](../../projects/phaethon/README.md) to investigate small bugs. The [Windows setup guide](../../setup/helios.md) covers installation, download recovery, the local server, the OpenCode tool-filter plugin, and the launchers.
-[Workflow D](../../setup/workflow-d.md) runs the desktop and Android checks. Use `workflow-d list` to see the installed suites.
+[Chariot](../../setup/chariot.md) runs the desktop and Android checks. Use `chariot list` to see the installed suites.
 
 | Assistant | Model | File size |
 | --- | --- | ---: |

@@ -11,7 +11,7 @@ const root = path.dirname(__dirname)
 const suites = path.join(__dirname, 'suites')
 const runs = path.join(__dirname, 'runs')
 const control = path.join(root, 'bin', 'control.ps1')
-const help = 'workflow-d skill | research TERM | find TERM [DIR] | diagnose FILE | list | new NAME | run NAME [--no-ai] | show [ID] | explain ID'
+const help = 'chariot skill | research TERM | find TERM [DIR] | diagnose FILE | list | new NAME | run NAME [--no-ai] | show [ID] | explain ID'
 
 function suitePath(name) {
   if (!/^[a-z][a-z0-9_-]{0,47}$/.test(name ?? '')) throw Error(help)
@@ -26,7 +26,7 @@ function save(file, data) {
 
 function execute(name) {
   const file = suitePath(name)
-  if (!fs.existsSync(file)) throw Error('Unknown suite. Use workflow-d list.')
+  if (!fs.existsSync(file)) throw Error('Unknown suite. Use chariot list.')
   const started = new Date().toISOString()
   const id = started.replace(/[-:.]/g, '') + '-' + randomUUID().slice(0, 8)
   const reporter = pathToFileURL(path.join(__dirname, 'reporter.cjs')).href
@@ -83,7 +83,7 @@ function explain(record) {
   const input = { counts: record.counts, failures: record.failures.slice(0, 4).map(f => ({
     name: f.name.slice(0, 150), reason: f.reason, line: f.line
   })) }
-  if (!ask('phaethon', input)) console.error('Retry with workflow-d explain ' + record.id)
+  if (!ask('phaethon', input)) console.error('Retry with chariot explain ' + record.id)
 }
 
 function research(term) {
