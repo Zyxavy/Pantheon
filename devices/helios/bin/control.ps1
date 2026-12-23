@@ -43,8 +43,8 @@ function Start-LocalServer([string]$Owner = 'manual') {
     if (!$url.IsLoopback -or $url.Scheme -ne 'http' -or $url.Port -lt 1) {
         throw 'The local provider needs a loopback HTTP URL.'
     }
-    $size = if ($Agent -eq 'circe') { 4 } else { 9 }
-    $model = Join-Path $base "Qwen3.5-${size}B-Q4_K_M.gguf"
+    $modelFile = if ($Agent -eq 'circe') { 'Qwen3.5-4B-Q4_K_M.gguf' } else { 'Qwen3.5-9B-IQ4_XS.gguf' }
+    $model = Join-Path $base $modelFile
     foreach ($path in @($exe,$key,$model)) {
         if (!(Test-Path -LiteralPath $path -PathType Leaf)) { throw "Missing $path" }
     }

@@ -17,7 +17,7 @@ I use [Circe](../../projects/circe/README.md) to search files and [Phaethon](../
 | Assistant | Model | File size |
 | --- | --- | ---: |
 | Circe | [Qwen3.5 4B Q4_K_M](https://huggingface.co/unsloth/Qwen3.5-4B-GGUF/tree/main) | 2.74 GB |
-| Phaethon | [Qwen3.5 9B Q4_K_M](https://huggingface.co/unsloth/Qwen3.5-9B-GGUF/tree/main) | 5.68 GB |
+| Phaethon | [Qwen3.5 9B IQ4_XS](https://huggingface.co/unsloth/Qwen3.5-9B-GGUF/tree/main) | 5.17 GB |
 
 Circe uses the same 4B model as [Pan on Hermes](../../projects/pan/SPEC.md). I chose 9B for Phaethon because [Qwen reports](https://huggingface.co/Qwen/Qwen3.5-4B) stronger tool selection and coding scores at 9B, though loading 9B takes longer for short tasks. See the [Helios benchmarks](../../benchmarks/README.md#helios-comparison) for startup, generation, and task times.
 

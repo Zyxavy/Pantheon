@@ -6,7 +6,7 @@ status: verified
 verified_at: 2026-12-23
 commit: a8d4ec4
 title: Phaethon
-description: Helios debugging assistant running Qwen3.5 9B Q4_K_M on CUDA
+description: Helios debugging assistant running Qwen3.5 9B IQ4_XS on CUDA
 entity: ../../../projects/phaethon/README.md
 ---
 
@@ -16,11 +16,11 @@ Phaethon (`projects/phaethon/README.md`) is the small-bug debugging assistant on
 
 ## Why this shape
 
-Qwen3.5 9B Q4_K_M fits within Helios's 6 GB VRAM margin (`4,749 MiB` GPU delta) and preserves higher weight precision than Q3_K_M while avoiding the RAM exhaustion of the retired 35B Athena trial.
+Qwen3.5 9B IQ4_XS (`5.17 GB`) fits Helios's 6 GB VRAM margin (`4,709 MiB` used, `30.25 tokens/s`) with 33.4% faster decode than `Q4_K_M` while keeping 4-bit instruction and permission-denial fidelity (`3/3` denials vs `0/3` on `UD-Q3_K_XL`).
 
 ## Shape
 
-- Model: `Qwen3.5-9B-Q4_K_M.gguf` (`5.68 GB`), 16,384 context, Q8 KV caches, Flash Attention on, `--jinja`, `--fit-target 384`, `--cache-prompt --cache-ram 512`, `--sleep-idle-seconds 600`, thinking off.
+- Model: `Qwen3.5-9B-IQ4_XS.gguf` (`5.17 GB`), 16,384 context, Q8 KV caches, Flash Attention on, `--jinja`, `--fit-target 384`, `--cache-prompt --cache-ram 512`, `--sleep-idle-seconds 600`, thinking off.
 - Permissions: asks before shell commands and file edits, caps turns at `steps: 8` with `compaction.auto: false`, stop-on-denial rules, and `helios-tools.mjs`.
 - Exclusive execution: starting Phaethon stops Circe first via `controller.lock`.
 
