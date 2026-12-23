@@ -43,3 +43,19 @@ On 23 December 2026 I compared the baseline server flags against adding `--spec-
 - **Reject `--spec-type ngram-mod`.** The flag improved latency by more than 10% only on targeted code edits (-11.2% on Circe and -14.0% on Phaethon). On research summaries and failure-log diagnoses, median latency stayed within 1.3% of baseline.
 - **Quality regression on Phaethon.** Phaethon dropped from 4 of 5 to 3 of 5 passing code edits with `ngram-mod` enabled, failing the zero-regression gate.
 - **No controller change.** [control.ps1](../devices/helios/bin/control.ps1) keeps speculative decoding disabled.
+
+## Stage 3: Bounded thinking (`--reasoning-budget`) on Phaethon
+
+On 23 December 2026 I compared `--reasoning off` against `--reasoning on --reasoning-budget 256` and `--reasoning-budget 512` on Phaethon (`Qwen3.5-9B-IQ4_XS`). Each setting ran five subtle JavaScript bug-fix tasks (requiring 100% assertion pass per task) and five multi-file root-cause diagnosis prompts.
+
+| Setting | Bug-fix pass | Root-cause diagnosis | Total pass | Bug-fix median | Diagnosis median | Overall median | Median output tokens |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| `--reasoning off` (Kept) | 3/5 | 5/5 | 8/10 | 6.73 s | 2.39 s | 4.64 s | 143 |
+| `--reasoning-budget 256` | 2/5 | 5/5 | 7/10 | 14.94 s | 10.60 s | 11.63 s | 364 |
+| `--reasoning-budget 512` | 2/5 | 5/5 | 7/10 | 28.11 s | 18.44 s | 21.46 s | 674 |
+
+### Findings and decision
+
+- **Keep `--reasoning off` for Phaethon.** Both bounded budgets cut total accuracy from 8 of 10 to 7 of 10 while multiplying median latency by 2.5 times at 256 tokens and 4.6 times at 512 tokens.
+- **Root-cause diagnosis already saturated.** Phaethon passed 5 of 5 root-cause prompts with thinking off in a median 2.39 seconds.
+- **No controller or Chariot change.** [control.ps1](../devices/helios/bin/control.ps1) keeps `--reasoning off` for both Circe and Phaethon, and Chariot does not add a `--think` flag.
