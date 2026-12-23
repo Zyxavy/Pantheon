@@ -216,12 +216,21 @@ fn linux(search: &Search, found: &mut Matches) {
     };
     // Filter mounts before walking. Skipping an unentered mount with
     // WalkDir::filter_entry can discard its parent's remaining entries.
-    let trees = entries.flatten().filter(|e| {
-        !matches!(e.file_name().to_str(), Some("proc" | "sys" | "dev" | "run"))
-            && e.metadata()
-                .is_ok_and(|m| m.dev() == root.dev() && !m.is_symlink())
+    // Walk /home first so user files are found before large system trees.
+    let mut trees: Vec<_> = entries
+        .flatten()
+        .filter(|e| {
+            !matches!(e.file_name().to_str(), Some("proc" | "sys" | "dev" | "run"))
+                && e.metadata()
+                    .is_ok_and(|m| m.dev() == root.dev() && !m.is_symlink())
+        })
+        .collect();
+    trees.sort_by_key(|e| match e.file_name().to_str() {
+        Some("home") => 0,
+        Some("root") => 1,
+        _ => 2,
     });
-    for item in trees.flat_map(|e| {
+    for item in trees.into_iter().flat_map(|e| {
         WalkDir::new(e.path())
             .same_file_system(true)
             .follow_root_links(false)

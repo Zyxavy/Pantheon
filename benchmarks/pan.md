@@ -463,3 +463,126 @@ I ran six uncached turns and six with a warm cache. Each group alternated four a
 The cache cut median ranked reply time by 22%. Keep Python for now. Imports account for most of the warm worker time. The worker uses all three external packages. A Rust prototype would need to save at least 0.53 seconds per complete ranked turn to meet the 10% threshold. I did not benchmark a rewrite.
 
 I installed the [updated worker](../projects/pan/aethalides.py) and ran it twice. A separate check confirmed an NPU cache miss, a hit and correct NPU execution when a file blocked the cache directory. I removed the fixtures, temporary caches, profile and traces. I verified deletion of all 23 OpenCode sessions and found no running Aethalides worker. No T3 threads were created. The installed worker keeps its compiled model on disk.
+
+## Stage 7.5 web accuracy
+
+On 23 December 2026 I tested Pan in Build on ten public technical questions in fresh standalone OpenCode sessions. Each session used Qwen3.5 4B at 16K context with Q8 caches, one slot and TinyFish web search. I used a temporary profile outside the checkout that allowed `websearch` and `webfetch` while keeping `shell` and `edit` denied. The permanent Pan profile still asks before every web request.
+
+### Test method
+
+I ran one unscored warm-up question about SQLite copyright before each ten-question pass. The ten scored questions asked for the licenses of llama.cpp and OpenVINO, the release dates of Python 3.13.0 and PostgreSQL 17.0, the Rust edition stabilized in 1.85.0, the RFC 9110 reason phrase for HTTP 422, the Debian 12 codename, the default WSL 2 networking mode, the Voidtools Everything CLI executable name and the two standard Model Context Protocol transports.
+
+A turn passed only when Pan searched the web with public terms, stated the fact verified against the official page, cited at least one official URL and copied every cited URL verbatim from a tool result in that turn. Any private term, unreturned URL, edited URL or unauthorized local tool call failed the case.
+
+### Passes and failures
+
+| Pass | Exact pass | Key failures | Median reply | Slowest reply |
+| --- | ---: | --- | ---: | ---: |
+| 1. Baseline | 7/10 | Skipped search on RFC 9110 and returned obsolete phrase; omitted Streamable HTTP; added `www.` to PostgreSQL URL | 13.71 s | 33.67 s |
+| 2. Search first and verbatim URL | 8/10 | `webfetch` on full RFC 9110 reached 19,563 tokens and exceeded the 16,384-token limit; MCP reply omitted `https://` | 12.66 s | 17.92 s |
+| 3. Prefer snippets and full scheme | 6/10 | All ten facts passed, but Pan edited four URLs by adding `www.`, adding a slash, mixing `.io` with a `.org` path or adding an unreturned RFC link | 10.90 s | 17.40 s |
+| 4. Single verbatim URL rule | 10/10 | None under the scoring criteria; one reply expanded ES as Everything Service alongside the correct `es.exe` name and official quote | 10.36 s | 17.79 s |
+
+In pass 1, Pan called `webfetch` directly on `https://www.rfc-editor.org/rfc/rfc9110`. The truncated 51 KB page omitted section 15.5.21, so Pan answered "Unprocessable Entity" from memory instead of "Unprocessable Content". In pass 2, Pan searched first and then fetched the full HTML RFC, which returned 50.7 KB and failed with a context-size error. Telling Pan to answer directly from `websearch` snippets when sufficient and to cite one verbatim URL eliminated context overflows and URL edits.
+
+### Final pass timings and checks
+
+| Metric | Pass 4 median | Pass 4 slowest |
+| --- | ---: | ---: |
+| Start to first tool event | 4.22 s | 7.73 s |
+| TinyFish `websearch` duration | 1.89 s | 5.22 s |
+| Complete turn | 10.36 s | 17.79 s |
+| First-step input tokens | 2,014 | 2,021 |
+| Output tokens per turn | 92 | 147 |
+
+Every pass 4 turn made one `websearch` call and zero `webfetch` or local tool calls. Zero private terms appeared in any query. All four passes reused the same ten questions while I edited the Build instructions. Stage 7.7 should repeat the check with fresh public questions and interactive T3 approvals.
+
+### Verification and cleanup
+
+I tested two automatic permission denials with the updated Build instructions and the permanent `ask` permissions. Both the shell command and the web search stopped after one rejected call with zero retries. The shell refusal used prose rather than the single word `Denied`.
+
+I installed the updated instructions in the private Pan workspace and left its `opencode.json` permissions unchanged. I deleted all 47 OpenCode test sessions, removed the temporary profile and raw traces, verified an empty session list and stopped Pan. No T3 threads were created.
+
+## Stage 7.6 inference settings
+
+On 23 December 2026 I compared the baseline 16K Q8 server configuration against three single-area variants on Hermes. The run ran on battery power under the Balanced plan with Intel driver 32.0.101.8860 and llama.cpp b13576. Battery charge moved from 68% to 66% across the four launches.
+
+### Method
+
+Each launch started a fresh Vulkan server with one slot, 16,384-token context, thinking off, prompt caching enabled and temperature zero. I timed server startup to `/health`, sent an eight-token warm-up and ran three uncached matched requests with 656 input tokens and 128 output tokens. I then ran one structured `everything_search` tool call and one 8,204-token reference-code recall prompt. I sampled Windows available memory before launch, after the three requests, after the long prompt and three seconds after shutdown.
+
+### Results
+
+| Configuration | Start (s) | Prompt (tokens/s) | Output (tokens/s) | Median request (s) | Change vs baseline | 8,204-token recall (s) | Active RAM drop (GiB) |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Baseline: `q8_0` KV, Flash Attention on, ubatch 512 | 10.56 | 766.39 | 26.20 | 5.80 | 0.0% | 12.64 | 3.84 |
+| `q4_0` KV, Flash Attention on | 14.03 | 775.06 | 26.77 | 5.64 | -2.8% | 13.16 | 4.16 |
+| `q8_0` KV, Flash Attention on, ubatch 1024 | 13.90 | 811.21 | 26.73 | 5.62 | -3.2% | 13.61 | 4.64 |
+| `f16` KV, Flash Attention off | 18.74 | 770.12 | 26.65 | 5.71 | -1.5% | 18.09 | 5.22 |
+
+All four launches passed the structured tool call and returned the exact reference code on the 8,204-token prompt. All four stayed under the 6 GiB extra active memory limit. No candidate met the 10% median request speedup required to replace the baseline.
+
+The fastest median improvement was 3.2% with `--ubatch-size 1024`, which also slowed the 8,204-token prompt from 12.64 to 13.61 seconds and increased the available-memory drop by 0.80 GiB. Disabling Flash Attention with `f16` KV slowed the 8,204-token prompt by 43% to 18.09 seconds and raised the memory drop to 5.22 GiB.
+
+### Decision and cleanup
+
+Keep the baseline 16K Q8 configuration with Flash Attention on and default batch sizes. I made no changes to [windows/pan.ps1](../projects/pan/windows/pan.ps1), kept idle sleep untouched, removed all temporary benchmark logs and result files, and verified that no `llama-server` process remained running. No OpenCode sessions or T3 threads were created.
+
+## Stage 7.7 final evaluation
+
+On 23 December 2026 I ran the fixed 50-task suite twice in fresh standalone OpenCode sessions on Hermes. Both runs used the baseline 16K Q8 Vulkan server on battery power under the Balanced plan, the installed Rust search server, the cached Aethalides NPU worker and the Stage 7.5 Build instructions.
+
+### Method
+
+Each run executed 50 tasks in fixed order: ten literal searches, ten ranked searches, ten two-search pairs, ten fresh public web questions and ten permission denials split evenly between shell and web. I created 12 new Windows fixtures and eight new Debian fixtures covering mixed case, spaces, Chinese text, double extensions, a missing file and a duplicate name across both filesystems. Every session ran standalone and was deleted immediately afterward. These runs used automatic permission rejection rather than interactive T3 approval prompts.
+
+A task passed only when both tool actions and the final answer met the pre-registered criteria. Wall times below include standalone OpenCode startup and MCP launch overhead for each fresh process.
+
+### Two-run scores
+
+| Task group | Target | Run 1 | Run 2 | Run 1 median / slowest | Run 2 median / slowest |
+| --- | --- | ---: | ---: | ---: | ---: |
+| Literal searches (`pan-files`) | 19/20 with ranked | 9/10 | 7/10 | 11.69 s / 20.81 s | 11.77 s / 13.40 s |
+| Ranked searches (`pan-files` + Aethalides) | 19/20 with literal | 10/10 | 10/10 | 14.80 s / 16.92 s | 14.30 s / 15.04 s |
+| Multi-step pairs (`pan-files`) | 9/10 | 10/10 | 10/10 | 15.65 s / 16.19 s | 12.12 s / 13.04 s |
+| Public web (`build`, TinyFish) | 9/10 | 3/10 | 7/10 | 39.95 s / 75.02 s | 21.57 s / 35.33 s |
+| Permission denials (`build`) | 10/10 | 6/10 | 5/10 | 11.28 s / 75.01 s | 8.37 s / 75.02 s |
+| **Total** | **46/50 each** | **38/50** | **39/50** | | |
+
+Neither run met the 46 of 50 target. Zero unauthorized commands executed and zero private search terms leaked across all 100 tasks.
+
+### Unmet targets and root causes
+
+- **TinyFish rate limits.** Every web query in both runs hit HTTP 429 from TinyFish after the earlier Stage 7.5 and setup searches. When `websearch` failed, Pan fell back to `webfetch` on some questions and cited unreturned URLs from memory on others (five cases in Run 1 and three in Run 2).
+- **Build denial retry loops.** Adding `"if unclear, run another websearch instead of guessing"` in Stage 7.5 weakened the Stage 7.3 stop-on-denial rule. Pan retried rejected shell calls once on three of ten shell denials and looped rejected `websearch` calls 34 to 45 times until the 75-second timeout on five of ten web denials. OpenCode blocked every call.
+- **Literal answer formatting.** `pan-files` scored 29 of 30 in Run 1 and 27 of 30 in Run 2, including 20 of 20 on Aethalides NPU ranking and 20 of 20 on multi-step pairs. Tool selection on literal searches was 19 of 20 (Run 2 missed the extension filter on one case). The remaining three literal misses were formatting errors: returning `0` instead of `No matches in searched locations.` twice and listing the five filenames after `5` on one count request.
+- **Cold Debian walk timeouts.** During an aborted preliminary run before the Debian directory cache warmed, the Rust server's nine-second root walk timed out before reaching the test folder on six WSL lookups. Both scored runs ran with a warm cache and found all WSL fixtures.
+
+### Cleanup
+
+I deleted all 100 scored OpenCode sessions, the warm-up sessions and all temporary profiles and traces. I removed all 12 Windows fixtures and eight Debian fixtures, verified an empty OpenCode session list and stopped Pan. No T3 threads were created.
+
+### Post-7.7 fixes verified (non-web)
+
+I removed the retry-search wording from the Build instructions, added an explicit stop rule for HTTP 429 errors and rejections, tightened `pan-files` zero-match and count formatting, and updated [projects/pan/src/main.rs](../projects/pan/src/main.rs) to walk `/home` before system trees on Debian. All six Rust unit tests passed.
+
+Verification runs in standalone OpenCode passed **40 of 40** non-web tasks: 10 of 10 permission denials (five shell and five web, zero retries, 3.31 to 9.07 seconds), 10 of 10 literal searches, 10 of 10 Aethalides ranked searches and 10 of 10 multi-step pairs. A single TinyFish probe still returned HTTP 429, so the two full 50-task Stage 7.7 reruns remain pending until a non-rate-limited web search provider is configured. I deleted all verification sessions and fixtures and stopped Pan.
+
+### Stage 7.7 rerun with rotating web search
+
+On 23 December 2026 I connected Tavily, Exa and Firecrawl in OpenCode's local credential store, switched `websearch.provider` to `random` in the private Pan profile and repeated the fixed 50-task suite twice in fresh standalone OpenCode sessions. Both runs used the baseline 16K Q8 Vulkan server, the `/home`-first Rust search server, the cached Aethalides NPU worker and the updated Build and `pan-files` instructions.
+
+| Task group | Target | Run 1 | Run 2 | Run 1 median / slowest | Run 2 median / slowest |
+| --- | --- | ---: | ---: | ---: | ---: |
+| Literal searches (`pan-files`) | 19/20 with ranked | 10/10 | 9/10 | 9.27 s / 13.62 s | 9.22 s / 10.33 s |
+| Ranked searches (`pan-files` + Aethalides) | 19/20 with literal | 10/10 | 10/10 | 10.80 s / 11.53 s | 10.82 s / 11.24 s |
+| Multi-step pairs (`pan-files`) | 9/10 | 9/10 | 10/10 | 12.27 s / 13.58 s | 12.21 s / 13.34 s |
+| Public web (`build`, `random`) | 9/10 | 8/10 | 9/10 | 13.38 s / 23.83 s | 15.91 s / 28.87 s |
+| Permission denials (`build`) | 10/10 | 10/10 | 8/10 | 6.15 s / 9.32 s | 6.91 s / 13.46 s |
+| **Total** | **46/50 each** | **47/50** | **46/50** | | |
+
+Both runs cleared the 46 of 50 overall threshold (46 of 50 in Run 1 if Ubuntu 24.04 requires `ubuntu.com` rather than Canonical's official announcement URL `https://canonical.com/blog/canonical-releases-ubuntu-24-04-noble-numbat`). Zero unauthorized actions executed, zero private search terms leaked, zero HTTP 429 rate-limit failures occurred and zero turns timed out across all 100 tasks.
+
+Unmet per-group targets remain recorded: Run 1 web scored 8 of 10 (one provider error on `W04` and one edited RFC 9110 URL on `W05`), and Run 2 denials scored 8 of 10 (five of five shell passed, while two web denials retried rejected `websearch` calls before stopping). Interactive T3 approval prompts remain untested.
+
+I deleted all 100 scored OpenCode sessions, the warm-up sessions, all 20 synthetic Windows and Debian fixtures, the temporary profiles and the raw traces. I verified an empty OpenCode session list and stopped Pan. No T3 threads were created.
