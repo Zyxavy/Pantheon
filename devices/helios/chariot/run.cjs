@@ -11,7 +11,7 @@ const root = path.dirname(__dirname)
 const suites = path.join(__dirname, 'suites')
 const runs = path.join(__dirname, 'runs')
 const control = path.join(root, 'bin', 'control.ps1')
-const help = 'chariot skill | research TERM | research --index | research --semantic QUESTION | research --keywords TERMS | find TERM [DIR] | screen PROMPT [IMAGE] | diagnose FILE | init | list | new [project:]NAME | run NAME [--no-ai] | show [ID] | explain ID'
+const help = 'chariot skill | research TERM | research --index | research --semantic QUESTION [--json] | research --keywords TERMS [--json] | research --stop-embed | find TERM [DIR] | screen PROMPT [IMAGE] | voice FILE [--accurate] | voice --record [SEC] [--accurate] | ocr IMAGE | review [staged|working|branch] | logcat [--file LOG] [--filter TAG] | diagnose FILE | init | list | new [project:]NAME | run NAME [--no-ai] | show [ID] | explain ID'
 
 const validName = /^[a-z][a-z0-9_-]{0,47}$/
 
@@ -114,17 +114,18 @@ function display(record) {
   for (const item of record.skipped ?? []) console.log('Skipped:', JSON.stringify(item))
 }
 
-function ask(agent, input) {
+function ask(agent, input, action = 'summarize') {
+  const payload = typeof input === 'string' ? input.slice(0, 5900) : JSON.stringify(input).slice(0, 5900)
   const reply = spawnSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-File',
-    control, agent, 'summarize'], {
-    input: JSON.stringify(input).slice(0, 5900), encoding: 'utf8', windowsHide: true, cwd: root, timeout: 240000
+    control, agent, action], {
+    input: payload, encoding: 'utf8', windowsHide: true, cwd: root, timeout: 240000
   })
   const note = stripVTControlCharacters(reply.stdout ?? '').trim()
   if (reply.status !== 0 || !note) {
     console.error('Local model unavailable. Check circe status and phaethon status.')
     return false
   }
-  console.log(agent + ' suggestion:', note)
+  console.log(agent + (action === 'review' ? ' review:' : ' suggestion:'), note)
   return true
 }
 
@@ -235,6 +236,180 @@ function inspectScreen(prompt, imageArg) {
   }
 }
 
+function transcribeVoice(args) {
+  const accurate = args.includes('--accurate')
+  const pos = args.filter(a => a !== '--accurate')
+  if (!pos.length || pos.length > 2 || (pos.length === 2 && pos[0] !== '--record')) {
+    throw Error('Use chariot voice FILE [--accurate] or chariot voice --record [SEC] [--accurate].')
+  }
+  const [target, secArg] = pos
+  const whisperDir = path.join(root, 'tools', 'whisper')
+  const whisperExe = path.join(whisperDir, 'whisper-cli.exe')
+  const modelName = accurate ? 'ggml-large-v3-turbo-q5_0.bin' : 'ggml-base.en-q5_1.bin'
+  const modelFile = path.join(whisperDir, modelName)
+  if (!fs.existsSync(whisperExe) || !fs.existsSync(modelFile)) {
+    throw Error(`Install whisper-cli.exe and ${modelName} under tools\\whisper first.`)
+  }
+  const tmpDir = path.join(root, 'tmp')
+  fs.mkdirSync(tmpDir, { recursive: true })
+  let wavPath = target
+  let cleanup = false
+  if (target === '--record') {
+    const secs = secArg ? Number(secArg) : 8
+    if (!Number.isInteger(secs) || secs < 1 || secs > 60) {
+      throw Error('Recording duration must be an integer from 1 to 60 seconds.')
+    }
+    wavPath = path.join(tmpDir, 'voice-' + randomUUID() + '.wav')
+    cleanup = true
+    const ps = `
+Add-Type -TypeDefinition 'using System; using System.Runtime.InteropServices; using System.Text; public class Rec { [DllImport("winmm.dll")] public static extern int mciSendString(string c, StringBuilder b, int l, IntPtr h); }'
+[void][Rec]::mciSendString('open new Type waveaudio Alias mic', $null, 0, [IntPtr]::Zero)
+[void][Rec]::mciSendString('set mic time format ms bitspersample 16 channels 1 samplespersec 16000', $null, 0, [IntPtr]::Zero)
+[void][Rec]::mciSendString('record mic', $null, 0, [IntPtr]::Zero)
+Start-Sleep -Seconds ${secs}
+[void][Rec]::mciSendString('stop mic', $null, 0, [IntPtr]::Zero)
+[void][Rec]::mciSendString('save mic "${wavPath.replace(/'/g, "''")}"', $null, 0, [IntPtr]::Zero)
+[void][Rec]::mciSendString('close mic', $null, 0, [IntPtr]::Zero)
+`
+    console.error(`Recording ${secs}s from microphone...`)
+    const rec = spawnSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', ps], {
+      windowsHide: true, encoding: 'utf8', timeout: (secs + 15) * 1000
+    })
+    if (rec.status !== 0 || !fs.existsSync(wavPath) || fs.statSync(wavPath).size < 100) {
+      throw Error('Microphone recording failed. Confirm a recording device is available or pass a WAV file.')
+    }
+  } else {
+    if (!fs.existsSync(wavPath) || !fs.statSync(wavPath).isFile()) throw Error('Audio file not found.')
+  }
+  try {
+    const lang = accurate ? 'auto' : 'en'
+    const res = spawnSync(whisperExe, ['-m', modelFile, '-t', '8', '-np', '-nt', '-l', lang, '-f', wavPath], {
+      cwd: whisperDir, windowsHide: true, encoding: 'utf8', timeout: 120000
+    })
+    if (res.error || res.status !== 0) {
+      throw Error('Whisper transcription failed: ' + (res.stderr || res.error?.message || 'unknown error').trim())
+    }
+    const text = stripVTControlCharacters(res.stdout ?? '').replace(/\s+/g, ' ').trim()
+    if (!text) throw Error('No speech detected.')
+    console.log(text)
+    if (target === '--record') {
+      spawnSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', 'Set-Clipboard -Value $input'], {
+        input: text, windowsHide: true, encoding: 'utf8', timeout: 5000
+      })
+    }
+  } finally {
+    if (cleanup) { try { if (fs.existsSync(wavPath)) fs.unlinkSync(wavPath) } catch {} }
+  }
+}
+
+function ocrDocument(imageArg) {
+  if (!imageArg || !fs.existsSync(imageArg) || !fs.statSync(imageArg).isFile()) {
+    throw Error('Image file not found. Pass a PNG, JPG, or WebP page image.')
+  }
+  const ext = path.extname(imageArg).toLowerCase()
+  if (ext === '.pdf') {
+    throw Error('Convert PDF pages to PNG first, then pass each page image to chariot ocr.')
+  }
+  if (!['.png', '.jpg', '.jpeg', '.webp'].includes(ext)) {
+    throw Error('Supported OCR image formats: .png, .jpg, .jpeg, .webp')
+  }
+  const ocrDir = path.join(root, 'tools', 'ocr')
+  const modelFile = path.join(ocrDir, 'GLM-OCR-Q8_0.gguf')
+  const mmprojFile = path.join(ocrDir, 'mmproj-GLM-OCR-Q8_0.gguf')
+  const mtmdExe = path.join(root, 'runtime', 'llama-mtmd-cli.exe')
+  if (!fs.existsSync(mtmdExe) || !fs.existsSync(modelFile) || !fs.existsSync(mmprojFile)) {
+    throw Error('Install GLM-OCR-Q8_0.gguf and mmproj-GLM-OCR-Q8_0.gguf under tools\\ocr first.')
+  }
+  const tmpDir = path.join(root, 'tmp')
+  fs.mkdirSync(tmpDir, { recursive: true })
+  const tempImg = path.join(tmpDir, 'ocr-' + randomUUID() + ext)
+  fs.copyFileSync(imageArg, tempImg)
+  try {
+    const gpuBusy = fs.existsSync(path.join(root, 'state', 'circe-process.json')) ||
+      fs.existsSync(path.join(root, 'state', 'phaethon-process.json'))
+    const args = ['-m', modelFile, '--mmproj', mmprojFile, '--image', tempImg, '--temp', '0', '-n', '2048', '-p', 'Text Recognition:']
+    if (gpuBusy) args.push('--device', 'none', '--no-mmproj-offload')
+    const res = spawnSync(mtmdExe, args, {
+      cwd: path.join(root, 'runtime'), windowsHide: true, encoding: 'utf8', timeout: 180000, maxBuffer: 8 * 1024 * 1024
+    })
+    if (res.error || res.status !== 0) {
+      throw Error('OCR failed: ' + (res.stderr || res.error?.message || 'unknown error').trim().slice(0, 300))
+    }
+    const text = stripVTControlCharacters(res.stdout ?? '').trim()
+    if (!text) throw Error('OCR returned empty output.')
+    console.log(text)
+  } finally {
+    try { if (fs.existsSync(tempImg)) fs.unlinkSync(tempImg) } catch {}
+  }
+}
+
+function reviewDiff(scope = 'staged') {
+  const gitArgs = scope === 'staged' ? ['diff', '--cached', '--no-color']
+    : scope === 'working' ? ['diff', '--no-color']
+    : scope === 'branch' ? ['diff', 'HEAD~1..HEAD', '--no-color']
+    : null
+  if (!gitArgs) throw Error('Use chariot review [staged|working|branch].')
+  const stat = spawnSync('git', [...gitArgs, '--stat'], { windowsHide: true, encoding: 'utf8', timeout: 15000 })
+  if (stat.status !== 0) throw Error('Git diff failed. Run inside a Git checkout.')
+  const diff = spawnSync('git', gitArgs, { windowsHide: true, encoding: 'utf8', timeout: 15000, maxBuffer: 4 * 1024 * 1024 })
+  const raw = stripVTControlCharacters(diff.stdout ?? '').trim()
+  if (!raw) {
+    console.log(`No ${scope} diff to review.`)
+    return
+  }
+  console.log(stat.stdout.trim())
+  const excerpt = raw.slice(0, 5600)
+  const suffix = raw.length > 5600 ? `\n[Truncated: ${raw.length - 5600} chars omitted]` : ''
+  if (!ask('phaethon', excerpt + suffix, 'review')) process.exitCode = 2
+}
+
+function filterLogcat(raw, tag) {
+  const lines = stripVTControlCharacters(raw).split(/\r?\n/)
+  const seen = new Set()
+  const kept = []
+  const rx = tag ? new RegExp(tag.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i')
+    : /(FATAL EXCEPTION|AndroidRuntime|Exception|Error|ANR in|E\/|F\/|Caused by:|^\s+at\s+)/
+  for (const line of lines) {
+    const clean = line.trimEnd()
+    if (!clean || !rx.test(clean)) continue
+    const norm = clean.replace(/^\d{2}-\d{2}\s+\d{2}:\d{2}:\d{2}\.\d+\s+\d+\s+\d+\s+/, '')
+    if (seen.has(norm)) continue
+    seen.add(norm)
+    kept.push(clean.slice(0, 220))
+    if (kept.length >= 45) break
+  }
+  return { totalLines: lines.length, kept }
+}
+
+function triageLogcat(args) {
+  let file = null
+  let tag = null
+  for (let i = 0; i < args.length; i++) {
+    if (args[i] === '--file' && args[i + 1]) { file = args[++i] }
+    else if (args[i] === '--filter' && args[i + 1]) { tag = args[++i] }
+    else throw Error('Use chariot logcat [--file LOG] [--filter TAG].')
+  }
+  let raw
+  if (file) {
+    if (!fs.existsSync(file) || !fs.statSync(file).isFile()) throw Error('Logcat file not found.')
+    raw = fs.readFileSync(file, 'utf8')
+  } else {
+    const devs = spawnSync('adb', ['devices'], { windowsHide: true, encoding: 'utf8', timeout: 10000 })
+    if (devs.error || devs.status !== 0) throw Error('ADB unavailable. Connect an authorized device or pass --file LOG.')
+    const online = (devs.stdout ?? '').split(/\r?\n/).slice(1).map(l => l.trim()).filter(l => /\tdevice$/.test(l))
+    if (online.length !== 1) throw Error(`Expected 1 authorized ADB device, found ${online.length}. Connect one device or pass --file LOG.`)
+    const cap = spawnSync('adb', ['logcat', '-d', '-t', '400', '-v', 'brief', '*:W'], {
+      windowsHide: true, encoding: 'utf8', timeout: 15000, maxBuffer: 4 * 1024 * 1024
+    })
+    if (cap.error || cap.status !== 0) throw Error('Failed to read logcat from ADB.')
+    raw = cap.stdout ?? ''
+  }
+  const { totalLines, kept } = filterLogcat(raw, tag)
+  console.log(`Logcat filtered: ${kept.length} unique error lines from ${totalLines} lines.`)
+  if (!kept.length) return console.log('No matching crash or error lines found.')
+  if (!ask('phaethon', { logcat: kept.join('\n').slice(0, 4200) })) process.exitCode = 2
+}
+
 function diagnose(file) {
   const fd = fs.openSync(file, 'r')
   try {
@@ -260,8 +435,8 @@ function main(args) {
   if (action === 'skill' && !name) {
     console.log(fs.readFileSync(path.join(__dirname, 'SKILL.md'), 'utf8'))
   } else if (action === 'research' && (
-    (name === '--index' && args.length === 2) ||
-    (['--semantic', '--keywords'].includes(name) && args.length === 3 && option.trim())
+    ((name === '--index' || name === '--stop-embed') && args.length === 2) ||
+    (['--semantic', '--keywords'].includes(name) && (args.length === 3 || (args.length === 4 && args[3] === '--json')) && option.trim())
   )) {
     const search = path.join(__dirname, 'chariot-search.exe')
     if (!fs.existsSync(search)) throw Error('Install chariot-search.exe beside run.cjs for ranked search.')
@@ -274,6 +449,14 @@ function main(args) {
     findFiles(name, option)
   } else if (action === 'screen' && (args.length === 2 || args.length === 3) && name.trim()) {
     inspectScreen(name, option)
+  } else if (action === 'voice') {
+    transcribeVoice(args.slice(1))
+  } else if (action === 'ocr' && args.length === 2 && name.trim()) {
+    ocrDocument(name)
+  } else if (action === 'review' && args.length <= 2) {
+    reviewDiff(name || 'staged')
+  } else if (action === 'logcat') {
+    triageLogcat(args.slice(1))
   } else if (action === 'diagnose' && args.length === 2) {
     diagnose(name)
   } else if (action === 'init' && args.length === 1) {

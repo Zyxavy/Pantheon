@@ -84,16 +84,18 @@ Run these commands in the Git directory you want to search.
 ```powershell
 chariot research --index
 chariot research --semantic "Where does the app retry a failed upload?"
+chariot research --semantic "Where does the app retry a failed upload?" --json
 chariot research --keywords "upload retry"
+chariot research --stop-embed
 ```
 
 The first ranked search builds the index if you skip `--index`. Use `--index` to force a rescan. Both modes need the embedding model to build the index. A keyword query against a current index starts no model. For an exact string, keep using `chariot research "literal term"`.
 
-[Chariot Search](../projects/chariot-search/src/main.rs) reads tracked UTF-8 source and Markdown files up to 512 KiB under the current directory. It skips symlinks and uses a list of supported extensions. It checks the Git index and working tree diff on each query. Changes trigger a rescan that reuses embeddings for unchanged outlines.
+[Chariot Search](../projects/chariot-search/src/main.rs) reads tracked UTF-8 source and Markdown files up to 512 KiB under the current directory. It skips symlinks and uses a list of supported extensions. It checks the Git index and working tree diff on each query. Changes trigger a rescan that reuses cached embeddings for unchanged chunks.
 
-The Rust program ranks whole files. BM25 scores words in paths and file contents. The CPU model embeds the path and up to 16 declaration names or Markdown headings. Reciprocal rank fusion combines the two lists. Each result shows one line with keyword overlap or the first line if no words match. Check the implementation before citing a result. The tool can miss behavior inside long functions.
+The Rust program ranks whole files by combining BM25 over paths and full file text with CPU embeddings of each file's path and up to 16 declarations or Markdown headings. Reciprocal rank fusion selects up to eight files, then splits files over 120 lines into 50-to-100-line structural chunks at function, type, or heading boundaries and returns the best-matching `path:start-end (Lline)` span per file. Add `--json` for structured agent output. Check the implementation before citing a result.
 
-The tool starts a temporary local embedding server and stops it after use. It sends no queries to cloud providers. It stores paths, token counts and embeddings under `$ModelRoot\chariot\index`. Treat that directory as private. Old embeddings can survive file deletion. Remove the project cache when you retire a project.
+The tool starts a detached local CPU embedding server on loopback port `18090` protected by `$ModelRoot\state\secret` with `--sleep-idle-seconds 600`. Warm queries reuse that server without reloading weights or touching GPU VRAM. Run `chariot research --stop-embed` to stop it manually. It sends no queries to cloud providers and stores paths, token counts, and embeddings under `$ModelRoot\chariot\index`. Treat that directory as private and remove a project's cache when you retire the project.
 
 ### Install ranked search
 
@@ -115,6 +117,19 @@ Get-ChildItem "$ModelRoot\runtime" -File |
 ```
 
 Refresh the CPU folder when you update llama.cpp. See the [Stage 5 measurements](../benchmarks/helios-optimization.md#stage-5-cpu-search) for the tradeoffs.
+
+## Local voice, OCR, diff review, and logcat
+
+Chariot includes four additional local commands that run without cloud tokens.
+
+| Command | Local model or tool | Purpose |
+| --- | --- | --- |
+| `chariot voice FILE [--accurate]` | `whisper-cli.exe` (`ggml-base.en-q5_1.bin` default, `ggml-large-v3-turbo-q5_0.bin` with `--accurate`) | Transcribe audio on CPU (0 MiB VRAM). Use `--record [SEC]` to dictate from the microphone and copy the transcript to the clipboard. |
+| `chariot ocr image.png` | `llama-mtmd-cli.exe` with `GLM-OCR-Q8_0.gguf` and `mmproj-GLM-OCR-Q8_0.gguf` | Convert a PNG, JPG, or WebP document page to Markdown locally. Automatically switches to CPU when Circe or Phaethon holds the GPU. |
+| `chariot review [staged\|working\|branch]` | Phaethon (`Qwen3.5-9B-IQ4_XS`) | Run a fast local diff sanity check for bugs, edge cases, debug leftovers, or private strings before cloud review. |
+| `chariot logcat [--file LOG] [--filter TAG]` | ADB + Phaethon (`Qwen3.5-9B-IQ4_XS`) | Filter and deduplicate Android crash or error lines from a connected device or saved log, then request Phaethon's root-cause diagnosis. |
+
+Install optional voice and OCR weights outside this checkout under `$ModelRoot\tools\whisper` (`whisper-cli.exe` from `whisper.cpp` OpenBLAS x64, `ggml-base.en-q5_1.bin`, and `ggml-large-v3-turbo-q5_0.bin`) and `$ModelRoot\tools\ocr` (`GLM-OCR-Q8_0.gguf` and `mmproj-GLM-OCR-Q8_0.gguf`).
 
 ## Install on another Windows setup
 

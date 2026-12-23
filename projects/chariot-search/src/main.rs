@@ -4,36 +4,137 @@ use sha2::{Digest, Sha256};
 use std::{
     collections::{HashMap, HashSet},
     env, fs,
-    net::TcpListener,
+    net::{Ipv4Addr, SocketAddr},
     path::Path,
-    process::{Child, Command, Stdio},
+    process::{Command, Stdio},
     time::Duration,
 };
 
 const MODEL: &str = "Qwen3-Embedding-0.6B-Q8_0.gguf";
+const EMBED_PORT: u16 = 18090;
+
 fn hash(s: &str) -> String {
     format!("{:x}", Sha256::digest(s))
 }
-struct Server(Child, String, ureq::Agent);
-impl Drop for Server {
-    fn drop(&mut self) {
-        let _ = self.0.kill();
-        let _ = self.0.wait();
-    }
+
+#[derive(serde::Serialize, serde::Deserialize)]
+struct EmbedState {
+    pid: u32,
+    port: u16,
 }
-impl Server {
-    fn start(root: &Path) -> Result<Self> {
-        let addr = TcpListener::bind((std::net::Ipv4Addr::LOCALHOST, 0))?.local_addr()?;
+
+struct EmbedClient {
+    base: String,
+    key: String,
+    agent: ureq::Agent,
+}
+
+impl EmbedClient {
+    fn connect_or_start(root: &Path) -> Result<Self> {
+        let key_path = root.join("state/secret");
+        let key = fs::read_to_string(&key_path)
+            .with_context(|| format!("Missing server key at {}", key_path.display()))?
+            .trim()
+            .to_string();
+        ensure!(!key.is_empty(), "Empty server key");
+        let addr = SocketAddr::from((Ipv4Addr::LOCALHOST, EMBED_PORT));
+        let base = format!("http://{addr}");
+        let agent = ureq::AgentBuilder::new()
+            .timeout(Duration::from_secs(90))
+            .build();
+
+        if Self::is_healthy(&agent, addr, &base) {
+            return Ok(Self { base, key, agent });
+        }
+
         let cpu = root.join("chariot/cpu");
         let runtime = if cpu.join("llama-server.exe").is_file() {
             cpu
         } else {
             root.join("runtime")
         };
-        let child = Command::new(runtime.join("llama-server.exe"))
+        let server_exe = runtime.join("llama-server.exe");
+        ensure!(
+            server_exe.is_file(),
+            "Missing llama-server.exe under {}",
+            runtime.display()
+        );
+        let model_path = root.join(MODEL);
+        ensure!(
+            model_path.is_file(),
+            "Missing embedding model {}",
+            model_path.display()
+        );
+
+        let pid = Self::spawn_detached(&server_exe, &runtime, &model_path, &key_path)?;
+        for _ in 0..300 {
+            if Self::is_healthy(&agent, addr, &base) {
+                let state_path = root.join("state/chariot-embed.json");
+                let tmp = root.join(format!("state/chariot-embed.{}.tmp", std::process::id()));
+                let _ = fs::write(
+                    &tmp,
+                    serde_json::to_string_pretty(&EmbedState {
+                        pid,
+                        port: EMBED_PORT,
+                    })?,
+                )
+                .and_then(|_| fs::rename(&tmp, &state_path));
+                return Ok(Self { base, key, agent });
+            }
+            std::thread::sleep(Duration::from_millis(50));
+        }
+        anyhow::bail!("Embedding server startup timed out")
+    }
+
+    #[cfg(windows)]
+    fn spawn_detached(
+        server_exe: &Path,
+        runtime: &Path,
+        model_path: &Path,
+        key_path: &Path,
+    ) -> Result<u32> {
+        let cmdline = format!(
+            "\"{}\" -m \"{}\" --api-key-file \"{}\" --device none --embedding --pooling last -t 8 -tb 12 -c 4096 -b 2048 -ub 2048 -np 1 --no-warmup --sleep-idle-seconds 600 --host 127.0.0.1 --port {}",
+            server_exe.display(),
+            model_path.display(),
+            key_path.display(),
+            EMBED_PORT
+        );
+        let ps = format!(
+            "$s = New-CimInstance -ClassName Win32_ProcessStartup -ClientOnly -Property @{{ShowWindow=[uint16]0}}; $c = Invoke-CimMethod -ClassName Win32_Process -MethodName Create -Arguments @{{CommandLine='{}'; CurrentDirectory='{}'; ProcessStartupInformation=$s}}; if ($c.ReturnValue -ne 0) {{ throw \"Create failed: $($c.ReturnValue)\" }}; $c.ProcessId",
+            cmdline.replace('\'', "''"),
+            runtime.display().to_string().replace('\'', "''")
+        );
+        let out = Command::new("powershell.exe")
+            .args(["-NoProfile", "-NonInteractive", "-Command", &ps])
+            .stdin(Stdio::null())
+            .output()
+            .context("Failed launching detached CPU embedding server")?;
+        ensure!(
+            out.status.success(),
+            "Failed starting CPU embedding server: {}",
+            String::from_utf8_lossy(&out.stderr).trim()
+        );
+        let pid: u32 = String::from_utf8_lossy(&out.stdout)
+            .trim()
+            .parse()
+            .context("Invalid PID from detached launch")?;
+        Ok(pid)
+    }
+
+    #[cfg(not(windows))]
+    fn spawn_detached(
+        server_exe: &Path,
+        runtime: &Path,
+        model_path: &Path,
+        key_path: &Path,
+    ) -> Result<u32> {
+        let child = Command::new(server_exe)
             .current_dir(runtime)
             .arg("-m")
-            .arg(root.join(MODEL))
+            .arg(model_path)
+            .arg("--api-key-file")
+            .arg(key_path)
             .args([
                 "--device",
                 "none",
@@ -41,9 +142,9 @@ impl Server {
                 "--pooling",
                 "last",
                 "-t",
-                "6",
-                "-tb",
                 "8",
+                "-tb",
+                "12",
                 "-c",
                 "4096",
                 "-b",
@@ -53,41 +154,72 @@ impl Server {
                 "-np",
                 "1",
                 "--no-warmup",
+                "--sleep-idle-seconds",
+                "600",
                 "--host",
-                &addr.ip().to_string(),
+                "127.0.0.1",
                 "--port",
-                &addr.port().to_string(),
+                &EMBED_PORT.to_string(),
             ])
+            .stdin(Stdio::null())
             .stdout(Stdio::null())
             .stderr(Stdio::null())
             .spawn()?;
-        let mut s = Self(
-            child,
-            format!("http://{addr}"),
-            ureq::AgentBuilder::new()
-                .timeout(Duration::from_secs(90))
-                .build(),
-        );
-        for _ in 0..300 {
-            ensure!(
-                s.0.try_wait()?.is_none(),
-                "Embedding server exited. Check the runtime and {MODEL}"
-            );
-            if std::net::TcpStream::connect_timeout(&addr, Duration::from_millis(40)).is_ok()
-                && s.2.get(&format!("{}/health", s.1)).call().is_ok()
-            {
-                return Ok(s);
-            }
-            std::thread::sleep(Duration::from_millis(50));
-        }
-        anyhow::bail!("Embedding startup timed out")
+        Ok(child.id())
     }
-    fn embed(&mut self, input: &[String]) -> Result<Vec<Vec<f32>>> {
-        ensure!(self.0.try_wait()?.is_none(), "Server stopped");
+
+    fn is_healthy(agent: &ureq::Agent, addr: SocketAddr, base: &str) -> bool {
+        std::net::TcpStream::connect_timeout(&addr, Duration::from_millis(40)).is_ok()
+            && agent
+                .get(&format!("{base}/health"))
+                .timeout(Duration::from_millis(500))
+                .call()
+                .is_ok()
+    }
+
+    fn stop(root: &Path) -> Result<()> {
+        let state_path = root.join("state/chariot-embed.json");
+        let Ok(raw) = fs::read_to_string(&state_path) else {
+            println!("Embedding server is off.");
+            return Ok(());
+        };
+        if let Ok(state) = serde_json::from_str::<EmbedState>(&raw) {
+            #[cfg(windows)]
+            {
+                let _ = Command::new("powershell.exe")
+                    .args([
+                        "-NoProfile",
+                        "-NonInteractive",
+                        "-Command",
+                        &format!(
+                            "$p = Get-Process -Id {} -ErrorAction SilentlyContinue; if ($p -and $p.ProcessName -eq 'llama-server') {{ $p.Kill() }}",
+                            state.pid
+                        ),
+                    ])
+                    .stdout(Stdio::null())
+                    .stderr(Stdio::null())
+                    .status();
+            }
+            #[cfg(not(windows))]
+            {
+                let _ = Command::new("kill")
+                    .arg(state.pid.to_string())
+                    .stdout(Stdio::null())
+                    .stderr(Stdio::null())
+                    .status();
+            }
+        }
+        let _ = fs::remove_file(&state_path);
+        println!("Embedding server is off.");
+        Ok(())
+    }
+
+    fn embed(&self, input: &[String]) -> Result<Vec<Vec<f32>>> {
         let v: Value = self
-            .2
-            .post(&format!("{}/v1/embeddings", self.1))
-            .send_json(json!({"input":input,"model":MODEL}))?
+            .agent
+            .post(&format!("{}/v1/embeddings", self.base))
+            .set("Authorization", &format!("Bearer {}", self.key))
+            .send_json(json!({"input": input, "model": MODEL}))?
             .into_json()?;
         let data = v["data"].as_array().context("Missing embeddings")?;
         ensure!(data.len() == input.len(), "Incomplete batch");
@@ -105,6 +237,7 @@ impl Server {
             .collect()
     }
 }
+
 fn words(s: &str) -> Vec<String> {
     let mut out = Vec::new();
     for w in s
@@ -120,16 +253,121 @@ fn words(s: &str) -> Vec<String> {
         }
         out.push(w[start..].to_lowercase());
         if start > 0 {
-            out.push(w.to_lowercase())
+            out.push(w.to_lowercase());
         }
     }
     out
 }
+
+fn is_boundary(line: &str, is_md: bool) -> bool {
+    let t = line.trim();
+    if is_md && t.starts_with('#') {
+        return true;
+    }
+    let first = t.split_whitespace().next().unwrap_or("");
+    matches!(
+        first,
+        "fun"
+            | "fn"
+            | "pub"
+            | "def"
+            | "async"
+            | "class"
+            | "struct"
+            | "function"
+            | "export"
+            | "interface"
+            | "object"
+            | "enum"
+            | "trait"
+            | "impl"
+            | "suspend"
+            | "private"
+            | "internal"
+            | "override"
+    )
+}
+
+fn locate_chunk(path: &str, text: &str, terms: &HashSet<String>) -> (usize, usize, usize, String) {
+    let lines: Vec<&str> = text.lines().collect();
+    if lines.is_empty() {
+        return (1, 1, 1, String::new());
+    }
+    let is_md = path.ends_with(".md");
+    let mut spans: Vec<(usize, usize)> = Vec::new();
+    if lines.len() <= 120 {
+        spans.push((0, lines.len()));
+    } else {
+        let mut start = 0;
+        while start < lines.len() {
+            let max_end = (start + 100).min(lines.len());
+            let mut end = max_end;
+            if max_end < lines.len() {
+                let min_split = (start + 50).min(max_end);
+                if let Some(pos) = (min_split..max_end)
+                    .rev()
+                    .find(|&i| is_boundary(lines[i], is_md))
+                {
+                    end = pos;
+                } else if let Some(pos) = (min_split..max_end)
+                    .rev()
+                    .find(|&i| lines[i].trim().is_empty())
+                {
+                    end = pos + 1;
+                }
+            }
+            if end <= start {
+                end = max_end;
+            }
+            spans.push((start, end));
+            start = end;
+        }
+    }
+
+    let (best_start, best_end) = spans
+        .into_iter()
+        .max_by_key(|&(s, e)| {
+            let mut matched = HashSet::new();
+            let mut total_hits = 0usize;
+            for line in &lines[s..e] {
+                for w in words(line) {
+                    if terms.contains(&w) {
+                        matched.insert(w);
+                        total_hits += 1;
+                    }
+                }
+            }
+            (matched.len(), total_hits, std::cmp::Reverse(s))
+        })
+        .unwrap_or((0, lines.len()));
+
+    let (best_line, excerpt) = lines[best_start..best_end]
+        .iter()
+        .enumerate()
+        .max_by_key(|(offset, l)| {
+            let tokens: HashSet<_> = words(l).into_iter().collect();
+            (
+                tokens.intersection(terms).count(),
+                std::cmp::Reverse(*offset),
+            )
+        })
+        .map(|(offset, l)| {
+            (
+                best_start + offset + 1,
+                l.trim().chars().take(160).collect(),
+            )
+        })
+        .unwrap_or((best_start + 1, String::new()));
+
+    (best_start + 1, best_end, best_line, excerpt)
+}
+
 struct File {
     path: String,
     text: String,
     outline: String,
 }
+
 fn files() -> Result<Vec<File>> {
     let output = Command::new("git")
         .args(["ls-files", "-z", "--cached", "--deduplicate", "--", "."])
@@ -232,10 +470,10 @@ struct Document {
     length: usize,
     vector: Vec<f32>,
 }
+
 fn document(f: File, vector: Vec<f32>) -> Document {
     let mut terms = HashMap::new();
     let mut length = 0;
-    // Give path components three occurrences to help distinguish similarly named files.
     let path_terms = words(&f.path);
     for word in words(&f.text).into_iter().chain(
         path_terms
@@ -254,6 +492,7 @@ fn document(f: File, vector: Vec<f32>) -> Document {
         vector,
     }
 }
+
 fn snapshot() -> Result<String> {
     let mut digest = Sha256::new();
     digest.update(MODEL);
@@ -274,9 +513,11 @@ fn snapshot() -> Result<String> {
     }
     Ok(format!("{:x}", digest.finalize()))
 }
+
 fn cache_key(f: &File) -> String {
     hash(&format!("{MODEL}\n{}", f.outline))
 }
+
 fn build(root: &Path, dir: &Path) -> Result<Vec<Document>> {
     let files = files()?;
     let mut vectors = vec![vec![]; files.len()];
@@ -293,18 +534,18 @@ fn build(root: &Path, dir: &Path) -> Result<Vec<Document>> {
                 .map(|c| f32::from_le_bytes(*c))
                 .collect();
         } else {
-            pending.push((i, p))
+            pending.push((i, p));
         }
     }
     eprintln!("{} files, {} outlines to embed", files.len(), pending.len());
     if !pending.is_empty() {
-        let mut server = Server::start(root)?;
-        for (n, batch) in pending.chunks(6).enumerate() {
+        let client = EmbedClient::connect_or_start(root)?;
+        for (n, batch) in pending.chunks(8).enumerate() {
             let inputs: Vec<_> = batch
                 .iter()
                 .map(|(i, _)| files[*i].outline.clone())
                 .collect();
-            for ((i, p), v) in batch.iter().zip(server.embed(&inputs)?) {
+            for ((i, p), v) in batch.iter().zip(client.embed(&inputs)?) {
                 fs::write(
                     p,
                     v.iter().flat_map(|x| x.to_le_bytes()).collect::<Vec<_>>(),
@@ -312,7 +553,7 @@ fn build(root: &Path, dir: &Path) -> Result<Vec<Document>> {
                 vectors[*i] = v;
             }
             if n % 20 == 19 {
-                eprintln!("{} outlines indexed", (n + 1) * 6)
+                eprintln!("{} outlines indexed", (n + 1) * 8);
             }
         }
     }
@@ -322,6 +563,7 @@ fn build(root: &Path, dir: &Path) -> Result<Vec<Document>> {
         .map(|(f, v)| document(f, v))
         .collect())
 }
+
 fn index(root: &Path, refresh: bool) -> Result<Vec<Document>> {
     let dir = root
         .join("chariot/index")
@@ -346,9 +588,10 @@ fn index(root: &Path, refresh: bool) -> Result<Vec<Document>> {
     fs::rename(tmp, cache)?;
     Ok(docs)
 }
+
 fn bm25(docs: &[Document], q: &str) -> Vec<f32> {
     let count = docs.len() as f32;
-    let avg = docs.iter().map(|d| d.length).sum::<usize>() as f32 / count;
+    let avg = (docs.iter().map(|d| d.length).sum::<usize>() as f32 / count).max(1.0);
     let mut scores = vec![0.; docs.len()];
     for word in words(q)
         .into_iter()
@@ -365,47 +608,66 @@ fn bm25(docs: &[Document], q: &str) -> Vec<f32> {
     }
     scores
 }
+
 fn ranked(scores: &[f32]) -> Vec<usize> {
     let mut ids: Vec<_> = (0..scores.len()).collect();
     ids.sort_by(|&i, &j| scores[j].total_cmp(&scores[i]));
     ids
 }
+
 fn fuse(lex: &[f32], dense: &[f32]) -> Vec<usize> {
     let mut scores = vec![0.; lex.len()];
     for list in [lex, dense] {
         for (r, i) in ranked(list).into_iter().enumerate() {
             if list[i] > 0. {
-                scores[i] += 1. / (61 + r) as f32
+                scores[i] += 1. / (61 + r) as f32;
             }
         }
     }
     ranked(&scores)
 }
+
 fn main() -> Result<()> {
     let mut args = env::args().skip(1);
     let mode = args
         .next()
-        .context("Expected --semantic, --keywords or --index")?;
+        .context("Expected --semantic, --keywords, --index, or --stop-embed")?;
     ensure!(
-        matches!(mode.as_str(), "--index" | "--semantic" | "--keywords"),
+        matches!(
+            mode.as_str(),
+            "--index" | "--semantic" | "--keywords" | "--stop-embed"
+        ),
         "Unknown option"
-    );
-    let q = args.next().unwrap_or_default();
-    ensure!(
-        mode == "--index" || (!q.trim().is_empty() && q.len() <= 1024),
-        "Supply a question of 1 to 1024 bytes"
     );
     let exe = env::current_exe()?;
     let root = exe
         .parent()
         .and_then(Path::parent)
         .context("Install under the model directory")?;
-    // Load the project snapshot while the CPU server embeds the question.
+    if mode == "--stop-embed" {
+        return EmbedClient::stop(root);
+    }
+
+    let q = args.next().unwrap_or_default();
+    let json_out = args.next().as_deref() == Some("--json");
+    ensure!(
+        mode == "--index" || (!q.trim().is_empty() && q.len() <= 1024),
+        "Supply a question of 1 to 1024 bytes"
+    );
+
+    if mode == "--semantic" {
+        let _ = EmbedClient::connect_or_start(root)?;
+    }
     let (docs, query) = std::thread::scope(|scope| -> Result<_> {
-        let worker = (mode == "--semantic").then(|| scope.spawn(|| -> Result<_> {
-            let input = format!("Instruct: Retrieve source code or documentation that answers this question\nQuery: {q}");
-            Ok(Server::start(root)?.embed(&[input])?.remove(0))
-        }));
+        let worker = (mode == "--semantic").then(|| {
+            scope.spawn(|| -> Result<_> {
+                let input = format!(
+                    "Instruct: Retrieve source code or documentation that answers this question\nQuery: {q}"
+                );
+                let client = EmbedClient::connect_or_start(root)?;
+                Ok(client.embed(&[input])?.remove(0))
+            })
+        });
         let docs = index(root, mode == "--index")?;
         let query = match worker {
             Some(handle) => Some(
@@ -417,10 +679,12 @@ fn main() -> Result<()> {
         };
         Ok((docs, query))
     })?;
+
     if mode == "--index" {
         println!("Indexed {} files", docs.len());
         return Ok(());
     }
+
     let lex = bm25(&docs, &q);
     let ids = if let Some(query) = query {
         let dense: Vec<_> = docs
@@ -431,7 +695,9 @@ fn main() -> Result<()> {
     } else {
         ranked(&lex).into_iter().filter(|&i| lex[i] > 0.).collect()
     };
+
     let terms: HashSet<_> = words(&q).into_iter().collect();
+    let mut hits = Vec::new();
     for i in ids.into_iter().take(8) {
         let path = &docs[i].path;
         let p = Path::new(path);
@@ -445,34 +711,47 @@ fn main() -> Result<()> {
             continue;
         }
         let text = fs::read_to_string(p)?;
-        let (line, excerpt) = text
-            .lines()
-            .enumerate()
-            .max_by_key(|(n, l)| {
-                let tokens: HashSet<_> = words(l).into_iter().collect();
-                (tokens.intersection(&terms).count(), std::cmp::Reverse(*n))
-            })
-            .unwrap_or((0, ""));
-        println!(
-            "{}:{}: {}",
-            path,
-            line + 1,
-            excerpt.trim().chars().take(160).collect::<String>()
-        );
+        let (start_line, end_line, line, excerpt) = locate_chunk(path, &text, &terms);
+        hits.push(json!({
+            "path": path,
+            "start_line": start_line,
+            "end_line": end_line,
+            "line": line,
+            "excerpt": excerpt,
+        }));
+    }
+
+    if json_out {
+        println!("{}", serde_json::to_string_pretty(&hits)?);
+    } else {
+        for h in &hits {
+            println!(
+                "{}:{}-{} (L{}): {}",
+                h["path"].as_str().unwrap_or(""),
+                h["start_line"].as_u64().unwrap_or(1),
+                h["end_line"].as_u64().unwrap_or(1),
+                h["line"].as_u64().unwrap_or(1),
+                h["excerpt"].as_str().unwrap_or(""),
+            );
+        }
     }
     Ok(())
 }
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
     #[test]
     fn split_symbols() {
-        assert_eq!(words("userName_id"), ["user", "name", "username", "id"])
+        assert_eq!(words("userName_id"), ["user", "name", "username", "id"]);
     }
+
     #[test]
     fn overlap_wins() {
-        assert_eq!(fuse(&[3., 2., 0.], &[0., 2., 3.])[0], 1)
+        assert_eq!(fuse(&[3., 2., 0.], &[0., 2., 3.])[0], 1);
     }
+
     #[test]
     fn exact_term() {
         let docs = ["a", "b"].map(|path| {
@@ -485,6 +764,29 @@ mod tests {
                 vec![],
             )
         });
-        assert_eq!(ranked(&bm25(&docs, "b"))[0], 1)
+        assert_eq!(ranked(&bm25(&docs, "b"))[0], 1);
+    }
+
+    #[test]
+    fn locates_matching_chunk() {
+        let mut lines = Vec::new();
+        for f in 0..4 {
+            lines.push(format!("fn func_{f}() {{"));
+            for j in 0..55 {
+                let body = if f == 2 && j == 10 {
+                    "    retry_upload_queue();"
+                } else {
+                    "    let noop = 1;"
+                };
+                lines.push(body.into());
+            }
+            lines.push("}".into());
+        }
+        let text = lines.join("\n");
+        let terms: HashSet<_> = words("retry upload").into_iter().collect();
+        let (s, e, line, excerpt) = locate_chunk("sync.rs", &text, &terms);
+        assert!(s > 100 && e < lines.len());
+        assert!(line >= s && line <= e);
+        assert!(excerpt.contains("retry_upload_queue"));
     }
 }

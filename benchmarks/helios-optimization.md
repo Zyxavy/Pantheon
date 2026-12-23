@@ -96,3 +96,25 @@ The first prototype took 182 seconds to embed the outlines. A separate pass took
 Each timed hybrid query started a fresh server against the existing index. The main runtime took 3.65 seconds at the median. A separate folder with just the CPU libraries brought the median below the three-second target. All ten queries finished in 2.14 to 2.74 seconds. One check through the installed Chariot command took 2.61 seconds and returned the expected file first.
 
 Keep hybrid search optional. Use it when you know the behavior and need to locate its implementation. The index stores file outlines for embeddings, so a change inside a function can affect keyword ranking without changing its embedding.
+
+## Stage 5.2: Warm CPU daemon, chunk localization, and new local workloads
+
+On 23 December 2026 I upgraded [Chariot Search](../projects/chariot-search/src/main.rs) with a detached warm CPU embedding server (`127.0.0.1:18090`, `--sleep-idle-seconds 600`, Bearer secret from `$ModelRoot\state\secret`) and compared two chunking designs on the same 1,699-file project and ten questions.
+
+| Chariot Search variant | Top-5 hits (Top-1) | Median query time | Index build | Top-5 chunk vs full-file size | GPU VRAM |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Cold file outlines (Stage 5 baseline) | 10/10 (8/10) | 2,370 ms | 182 s (1,098 outlines) | 0% saved (whole file) | 0 MiB |
+| Warm chunk-body embeddings (rejected) | 6/10 (4/10) | 442 ms | 560 s (2,162 chunks) | 62.3% smaller | 0 MiB |
+| Warm file outlines + chunk localization (Adopted) | 10/10 (8/10) | 379 ms (357 to 501 ms) | 182 s (reuses outlines) | 60.7% smaller (187.9 KB vs 477.9 KB) | 0 MiB |
+
+Embedding raw chunk prefixes regressed recall to 6 of 10 because file headers and import blocks crowded out declarations. Keeping file-level outline retrieval while localizing each top-8 hit to its best 50-to-100-line structural chunk preserved 10 of 10 recall (8 ranked first), cut warm median latency by 84% (2,370 ms to 379 ms), and reduced returned text volume by 60.7% compared with reading full files.
+
+### Local voice, OCR, diff review, and logcat verification
+
+| Command | Local model and compute | Measured result |
+| --- | --- | --- |
+| `chariot voice` (default) | `whisper-cli.exe` + `ggml-base.en-q5_1.bin` (57 MB, CPU) | 1.49 s on a synthesized 12-word prompt, verbatim transcript, 0 MiB VRAM |
+| `chariot voice --accurate` | `whisper-cli.exe` + `ggml-large-v3-turbo-q5_0.bin` (547.4 MB, CPU) | 36.23 s on the same clip, verbatim transcript, 0 MiB VRAM |
+| `chariot ocr` | `llama-mtmd-cli.exe` + `GLM-OCR-Q8_0.gguf` + `mmproj-GLM-OCR-Q8_0.gguf` | 26.69 s cold on a synthetic table page, verbatim Markdown table output |
+| `chariot review` | Phaethon (`Qwen3.5-9B-IQ4_XS`) | Verified live on working Git diff with stat header and bounded excerpt |
+| `chariot logcat --file` | Log deduplicator + Phaethon (`Qwen3.5-9B-IQ4_XS`) | Reduced 7 raw lines to 3 unique crash lines and identified the null reference root cause |
