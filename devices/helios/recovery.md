@@ -28,17 +28,17 @@ Append these switches to the PowerShell command above.
 | Option | Scope |
 | --- | --- |
 | `-Minimal` | Git, GitHub CLI, Windows Terminal, data folders, and cache environment variables |
-| Default | Minimal plus VS Code with 11 extensions, WizTree, Node.js LTS, Python, uv, Rustup, WinLibs, LLVM, VS 2022 Build Tools, OpenCode CLI and Desktop, `cargo-deny`, and desktop |
+| Default | Minimal plus VS Code with 11 extensions, WizTree, Node.js LTS, Python, uv, Rustup, WinLibs, LLVM, VS 2022 Build Tools, OpenCode CLI and Desktop, Everything, Poppler, `cargo-deny`, and desktop |
 | `-DesktopOnly` | YASB, komorebi, whkd, and shared desktop templates without development tools |
 | `-Minimal -Include Desktop` | Minimal plus desktop |
-| `-Include Models` | Pinned CUDA 12.4 llama.cpp b13597, Qwen3.5 4B and 9B GGUFs, local server key, starter profiles, launchers, tool-filter plugin, and Workflow D |
+| `-Include Models` | Pinned CUDA 12.4 llama.cpp b13597, Circe 4B (`Q4_K_M` + `mmproj-BF16`), Phaethon 9B (`IQ4_XS`), CPU `Qwen3-Embedding-0.6B`, Whisper STT, GLM-OCR, Everything CLI, local server key, starter profiles, launchers, tool-filter plugin, and Chariot |
 | `-Include Android` | Eclipse Temurin JDK 17, Android command-line tools, emulator, platforms 35 and 36, build tools 34 to 36, NDK 28, and Android 35 system image |
 | `-Include Flutter` | Stable Flutter SDK cloned under `$DataRoot\dev\flutter` and added to user PATH |
 | `-Include Utilities` | Zen Browser, LocalSend, FFmpeg, eSpeak NG, Cloudflare Warp, and OpenVPN Connect |
 | `-Include Skills` | Four public skills from a [pinned revision](../../provisioning/skills.ps1) |
 | `-Full` | Default plus Models, Android, Flutter, Utilities, and Skills |
 
-To combine modules in a PowerShell session that permits local scripts, run `& .\bootstrap.ps1 -Device Helios -Include Models,Android`. Android prompts for license acceptance. Model and Android archive downloads verify SHA-256 digests. After installing Models, follow the [Helios setup guide](../../setup/helios.md) and [Workflow D guide](../../setup/workflow-d.md) to verify `circe status`, `phaethon status`, and `workflow-d run smoke --no-ai`. Local model servers stay off until you start them.
+To combine modules in a PowerShell session that permits local scripts, run `& .\bootstrap.ps1 -Device Helios -Include Models,Android`. Android prompts for license acceptance. Model and Android archive downloads verify SHA-256 digests. After installing Models, follow the [Helios setup guide](../../setup/helios.md) and [Chariot guide](../../setup/chariot.md) to verify `circe status`, `phaethon status`, and `chariot run smoke --no-ai`. Local model servers stay off until you start them.
 
 ## Desktop
 
@@ -68,13 +68,13 @@ By default, Helios stores large directories on `D:\` when that drive exists and 
 | `$DataRoot\Projects` | Git checkouts |
 | `$DataRoot\dev` | Android SDK under `dev\Android\Sdk` and Flutter under `dev\flutter` |
 | `$DataRoot\.pip-cache`, `.uv-cache`, `.npm-cache` | Package caches wired to `PIP_CACHE_DIR`, `UV_CACHE_DIR`, and global npm config |
-| `$ModelRoot` | CUDA llama.cpp runtime, 4B and 9B GGUF weights, `bin` launchers, `state`, OpenCode plugin, and Workflow D |
+| `$ModelRoot` | CUDA llama.cpp runtime, Circe 4B + `mmproj`, Phaethon 9B `IQ4_XS`, CPU embeddings, Whisper, GLM-OCR, Everything CLI, `bin` launchers, `state`, OpenCode plugin, and Chariot |
 
 Windows warns below 80 GiB of free space on the system drive or data drive, and `-Include Models` requires at least 15 GiB free on the data drive.
 
 ## Finish privately
 
-Restore personal projects from remotes or backups. Configure Git `user.name` and `user.email`, SSH keys, and provider logins for GitHub CLI, T3 Code, OpenCode, Codex, Claude Code, and Antigravity. Re-pair T3 Connect, add web-search API keys with `opencode auth login`, and restore private skills and Workflow D suites outside this checkout. Install vendor and personal software such as PredatorSense, DaVinci Resolve, Cisco Packet Tracer, Steam, and Discord manually.
+Restore personal projects from remotes or backups. Configure Git `user.name` and `user.email`, SSH keys, and provider logins for GitHub CLI, T3 Code, OpenCode, Codex, Claude Code, and Antigravity. Re-pair T3 Connect, add web-search API keys (`TAVILY_API_KEY`, `EXA_API_KEY`, `FIRECRAWL_API_KEY`), and restore private skills and Chariot suites outside this checkout. Install vendor and personal software such as PredatorSense, DaVinci Resolve, Cisco Packet Tracer, Steam, and Discord manually.
 
 ## Test without reinstalling
 

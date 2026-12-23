@@ -125,7 +125,7 @@ Chariot includes four additional local commands that run without cloud tokens.
 | Command | Local model or tool | Purpose |
 | --- | --- | --- |
 | `chariot voice FILE [--accurate]` | `whisper-cli.exe` (`ggml-base.en-q5_1.bin` default, `ggml-large-v3-turbo-q5_0.bin` with `--accurate`) | Transcribe audio on CPU (0 MiB VRAM). Use `--record [SEC]` to dictate from the microphone and copy the transcript to the clipboard. |
-| `chariot ocr image.png` | `llama-mtmd-cli.exe` with `GLM-OCR-Q8_0.gguf` and `mmproj-GLM-OCR-Q8_0.gguf` | Convert a PNG, JPG, or WebP document page to Markdown locally. Automatically switches to CPU when Circe or Phaethon holds the GPU. |
+| `chariot ocr FILE [--pages START[-END]]` | `llama-mtmd-cli.exe` with `GLM-OCR-Q8_0.gguf` and `mmproj-GLM-OCR-Q8_0.gguf` (plus Poppler `pdftoppm` for PDFs) | Convert a PDF (default pages 1 to 10, max 20 per call) or PNG, JPG, or WebP document page to Markdown locally. Automatically switches to CPU when Circe or Phaethon holds the GPU. |
 | `chariot review [staged\|working\|branch]` | Phaethon (`Qwen3.5-9B-IQ4_XS`) | Run a fast local diff sanity check for bugs, edge cases, debug leftovers, or private strings before cloud review. |
 | `chariot logcat [--file LOG] [--filter TAG]` | ADB + Phaethon (`Qwen3.5-9B-IQ4_XS`) | Filter and deduplicate Android crash or error lines from a connected device or saved log, then request Phaethon's root-cause diagnosis. |
 

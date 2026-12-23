@@ -16,7 +16,9 @@
     "BrechtSanders.WinLibs.MCF.UCRT",
     "LLVM.LLVM",
     "Microsoft.VisualStudio.2022.BuildTools",
-    "Anomaly.OpenCode.Desktop"
+    "Anomaly.OpenCode.Desktop",
+    "voidtools.Everything",
+    "oschwartz10612.Poppler"
   ],
   "desktop": [
     "LGUG2Z.komorebi",

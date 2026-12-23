@@ -11,7 +11,7 @@ const root = path.dirname(__dirname)
 const suites = path.join(__dirname, 'suites')
 const runs = path.join(__dirname, 'runs')
 const control = path.join(root, 'bin', 'control.ps1')
-const help = 'chariot skill | research TERM | research --index | research --semantic QUESTION [--json] | research --keywords TERMS [--json] | research --stop-embed | find TERM [DIR] | screen PROMPT [IMAGE] | voice FILE [--accurate] | voice --record [SEC] [--accurate] | ocr IMAGE | review [staged|working|branch] | logcat [--file LOG] [--filter TAG] | diagnose FILE | init | list | new [project:]NAME | run NAME [--no-ai] | show [ID] | explain ID'
+const help = 'chariot skill | research TERM | research --index | research --semantic QUESTION [--json] | research --keywords TERMS [--json] | research --stop-embed | find TERM [DIR] | screen PROMPT [IMAGE] | voice FILE [--accurate] | voice --record [SEC] [--accurate] | ocr FILE [--pages START[-END]] | review [staged|working|branch] | logcat [--file LOG] [--filter TAG] | diagnose FILE | init | list | new [project:]NAME | run NAME [--no-ai] | show [ID] | explain ID'
 
 const validName = /^[a-z][a-z0-9_-]{0,47}$/
 
@@ -146,11 +146,16 @@ function research(term) {
   if (!ask('circe', { term, matches })) process.exitCode = 2
 }
 
-function findFiles(term, dir) {
+function validateFindTerm(term) {
   const clean = (term ?? '').trim()
   if (!clean || clean.length > 120 || clean.startsWith('-') || clean.includes('..') || /[\\/*?<>"|!;:\^]/.test(clean)) {
     throw Error('Invalid search term. Use a plain filename fragment without path or operator characters.')
   }
+  return clean
+}
+
+function findFiles(term, dir) {
+  const clean = validateFindTerm(term)
   const searchDir = dir ? path.resolve(dir) : null
   if (searchDir && (!fs.existsSync(searchDir) || !fs.statSync(searchDir).isDirectory())) {
     throw Error('Search directory does not exist.')
@@ -302,16 +307,44 @@ Start-Sleep -Seconds ${secs}
   }
 }
 
-function ocrDocument(imageArg) {
-  if (!imageArg || !fs.existsSync(imageArg) || !fs.statSync(imageArg).isFile()) {
-    throw Error('Image file not found. Pass a PNG, JPG, or WebP page image.')
+function parsePageRange(spec) {
+  if (!spec) return { start: 1, end: 10 }
+  const m = /^(\d+)(?:-(\d+))?$/.exec(spec.trim())
+  if (!m) throw Error('Invalid --pages range. Use N or START-END (for example 1-5).')
+  const start = Number(m[1])
+  const end = m[2] ? Number(m[2]) : start
+  if (start < 1 || end < start || end - start + 1 > 20) {
+    throw Error('Page range must be positive and at most 20 pages per call.')
   }
-  const ext = path.extname(imageArg).toLowerCase()
-  if (ext === '.pdf') {
-    throw Error('Convert PDF pages to PNG first, then pass each page image to chariot ocr.')
+  return { start, end }
+}
+
+function runGlmOcr(mtmdExe, modelFile, mmprojFile, imagePath, gpuBusy) {
+  const args = ['-m', modelFile, '--mmproj', mmprojFile, '--image', imagePath, '--temp', '0', '-n', '2048', '-p', 'Text Recognition:']
+  if (gpuBusy) args.push('--device', 'none', '--no-mmproj-offload')
+  const res = spawnSync(mtmdExe, args, {
+    cwd: path.join(root, 'runtime'), windowsHide: true, encoding: 'utf8', timeout: 180000, maxBuffer: 8 * 1024 * 1024
+  })
+  if (res.error || res.status !== 0) {
+    throw Error('OCR failed: ' + (res.stderr || res.error?.message || 'unknown error').trim().slice(0, 300))
   }
-  if (!['.png', '.jpg', '.jpeg', '.webp'].includes(ext)) {
-    throw Error('Supported OCR image formats: .png, .jpg, .jpeg, .webp')
+  return stripVTControlCharacters(res.stdout ?? '').trim()
+}
+
+function ocrDocument(args) {
+  let fileArg = null
+  let pagesSpec = null
+  for (let i = 0; i < args.length; i++) {
+    if (args[i] === '--pages' && args[i + 1]) { pagesSpec = args[++i] }
+    else if (!fileArg && !args[i].startsWith('-')) { fileArg = args[i] }
+    else throw Error('Use chariot ocr FILE [--pages START[-END]].')
+  }
+  if (!fileArg || !fs.existsSync(fileArg) || !fs.statSync(fileArg).isFile()) {
+    throw Error('Document or image file not found. Pass a PDF, PNG, JPG, or WebP file.')
+  }
+  const ext = path.extname(fileArg).toLowerCase()
+  if (!['.pdf', '.png', '.jpg', '.jpeg', '.webp'].includes(ext)) {
+    throw Error('Supported OCR formats: .pdf, .png, .jpg, .jpeg, .webp')
   }
   const ocrDir = path.join(root, 'tools', 'ocr')
   const modelFile = path.join(ocrDir, 'GLM-OCR-Q8_0.gguf')
@@ -320,22 +353,44 @@ function ocrDocument(imageArg) {
   if (!fs.existsSync(mtmdExe) || !fs.existsSync(modelFile) || !fs.existsSync(mmprojFile)) {
     throw Error('Install GLM-OCR-Q8_0.gguf and mmproj-GLM-OCR-Q8_0.gguf under tools\\ocr first.')
   }
+  const gpuBusy = fs.existsSync(path.join(root, 'state', 'circe-process.json')) ||
+    fs.existsSync(path.join(root, 'state', 'phaethon-process.json'))
   const tmpDir = path.join(root, 'tmp')
   fs.mkdirSync(tmpDir, { recursive: true })
-  const tempImg = path.join(tmpDir, 'ocr-' + randomUUID() + ext)
-  fs.copyFileSync(imageArg, tempImg)
-  try {
-    const gpuBusy = fs.existsSync(path.join(root, 'state', 'circe-process.json')) ||
-      fs.existsSync(path.join(root, 'state', 'phaethon-process.json'))
-    const args = ['-m', modelFile, '--mmproj', mmprojFile, '--image', tempImg, '--temp', '0', '-n', '2048', '-p', 'Text Recognition:']
-    if (gpuBusy) args.push('--device', 'none', '--no-mmproj-offload')
-    const res = spawnSync(mtmdExe, args, {
-      cwd: path.join(root, 'runtime'), windowsHide: true, encoding: 'utf8', timeout: 180000, maxBuffer: 8 * 1024 * 1024
-    })
-    if (res.error || res.status !== 0) {
-      throw Error('OCR failed: ' + (res.stderr || res.error?.message || 'unknown error').trim().slice(0, 300))
+
+  if (ext === '.pdf') {
+    const { start, end } = parsePageRange(pagesSpec)
+    const workDir = path.join(tmpDir, 'ocr-pdf-' + randomUUID())
+    fs.mkdirSync(workDir, { recursive: true })
+    try {
+      const prefix = path.join(workDir, 'page')
+      const render = spawnSync('pdftoppm', ['-png', '-r', '180', '-f', String(start), '-l', String(end), fileArg, prefix], {
+        windowsHide: true, encoding: 'utf8', timeout: 120000
+      })
+      if (render.error || render.status !== 0) {
+        throw Error('PDF rasterization failed. Install Poppler (pdftoppm) on PATH or pass PNG page images.')
+      }
+      const pages = fs.readdirSync(workDir)
+        .filter(f => /^page-\d+\.png$/i.test(f))
+        .sort((a, b) => Number(a.match(/\d+/)[0]) - Number(b.match(/\d+/)[0]))
+      if (!pages.length) throw Error('No PDF pages matched the requested range.')
+      const parts = []
+      for (const page of pages) {
+        const num = Number(page.match(/\d+/)[0])
+        const text = runGlmOcr(mtmdExe, modelFile, mmprojFile, path.join(workDir, page), gpuBusy)
+        parts.push(pages.length > 1 ? `<!-- Page ${num} -->\n${text}` : text)
+      }
+      console.log(parts.join('\n\n'))
+    } finally {
+      try { fs.rmSync(workDir, { recursive: true, force: true }) } catch {}
     }
-    const text = stripVTControlCharacters(res.stdout ?? '').trim()
+    return
+  }
+
+  const tempImg = path.join(tmpDir, 'ocr-' + randomUUID() + ext)
+  fs.copyFileSync(fileArg, tempImg)
+  try {
+    const text = runGlmOcr(mtmdExe, modelFile, mmprojFile, tempImg, gpuBusy)
     if (!text) throw Error('OCR returned empty output.')
     console.log(text)
   } finally {
@@ -451,8 +506,8 @@ function main(args) {
     inspectScreen(name, option)
   } else if (action === 'voice') {
     transcribeVoice(args.slice(1))
-  } else if (action === 'ocr' && args.length === 2 && name.trim()) {
-    ocrDocument(name)
+  } else if (action === 'ocr') {
+    ocrDocument(args.slice(1))
   } else if (action === 'review' && args.length <= 2) {
     reviewDiff(name || 'staged')
   } else if (action === 'logcat') {
@@ -481,7 +536,11 @@ function main(args) {
   } else throw Error(help)
 }
 
-try { main(process.argv.slice(2)) } catch (error) {
-  console.error(error.message)
-  process.exitCode = 2
+if (require.main === module) {
+  try { main(process.argv.slice(2)) } catch (error) {
+    console.error(error.message)
+    process.exitCode = 2
+  }
+} else {
+  module.exports = { filterLogcat, parsePageRange, validateFindTerm }
 }

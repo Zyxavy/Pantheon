@@ -4,7 +4,7 @@ status: verified
 verified_at: 2026-12-23
 commit: a8d4ec4
 title: Helios recovery
-description: Audit or restore native Windows development tools, shared desktop configurations, CUDA local models, Workflow D, and optional mobile SDKs on Helios
+description: Audit or restore native Windows development tools, shared desktop configurations, CUDA local models, Chariot, and optional mobile SDKs on Helios
 consumes: [../objects/devices/helios.md, ../objects/infrastructure/hermes-bootstrap.md]
 produces: [../objects/devices/helios.md, ../objects/assistants/circe.md, ../objects/assistants/phaethon.md]
 ---
