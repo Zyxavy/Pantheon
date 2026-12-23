@@ -20,9 +20,9 @@ Keeping Circe on a fast 4B model (`57 tokens/s`, `6.19 s` load) with `read`, `gl
 
 ## Shape
 
-- Model: `Qwen3.5-4B-Q4_K_M.gguf` (`2.74 GB`), 16,384 context, Q8 KV caches, Flash Attention on, `--fit-target 384`, thinking off.
+- Model: `Qwen3.5-4B-Q4_K_M.gguf` (`2.74 GB`), 16,384 context, Q8 KV caches, Flash Attention on, `--jinja`, `--fit-target 384`, `--cache-prompt --cache-ram 512`, `--sleep-idle-seconds 600`, thinking off.
 - Exclusive execution: starting Circe stops Phaethon first so both models never compete for 6 GB of VRAM.
-- Default profile starts offline; optional web profile gates TinyFish behind approval.
+- Default profile starts offline with `steps: 6`, `compaction.auto: false`, stop-on-denial rules, and `helios-tools.mjs`; optional web profile gates web search behind approval.
 
 Citations: `projects/circe/README.md:3-15`, `devices/helios/bin/control.ps1:45-60`, `benchmarks/README.md:16`
 

@@ -20,8 +20,8 @@ Qwen3.5 9B Q4_K_M fits within Helios's 6 GB VRAM margin (`4,749 MiB` GPU delta) 
 
 ## Shape
 
-- Model: `Qwen3.5-9B-Q4_K_M.gguf` (`5.68 GB`), 16,384 context, Q8 KV caches, Flash Attention on, `--fit-target 384`, thinking off.
-- Permissions: asks before shell commands and file edits; expects explicit intended behavior or failing tests before writing regression tests.
+- Model: `Qwen3.5-9B-Q4_K_M.gguf` (`5.68 GB`), 16,384 context, Q8 KV caches, Flash Attention on, `--jinja`, `--fit-target 384`, `--cache-prompt --cache-ram 512`, `--sleep-idle-seconds 600`, thinking off.
+- Permissions: asks before shell commands and file edits, caps turns at `steps: 8` with `compaction.auto: false`, stop-on-denial rules, and `helios-tools.mjs`.
 - Exclusive execution: starting Phaethon stops Circe first via `controller.lock`.
 
 Citations: `projects/phaethon/README.md:3-16`, `devices/helios/bin/control.ps1:45-60`, `benchmarks/phaethon.md:11-38`

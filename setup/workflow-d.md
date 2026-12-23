@@ -6,7 +6,7 @@ Workflow D runs a named suite and saves a receipt before any model sees the resu
 
 | Task | Owner | Entry point |
 | --- | --- | --- |
-| File and documentation research | Circe | `workflow-d research "billing"` |
+| File and documentation research | Circe | `workflow-d research "billing"` or `workflow-d find "SPEC"` |
 | Automated test execution | Workflow D scripts | `workflow-d run smoke` |
 | Log interpretation and troubleshooting | Phaethon | `workflow-d diagnose "build.log"` |
 | Large independent investigations | OpenCode, optional | Ask the parent agent to delegate a bounded investigation with a short evidence report. |
@@ -60,9 +60,9 @@ Set `ORDERS_ROOT` in the launching shell and run `workflow-d run orders`. This a
 
 ## Research and diagnosis
 
-Circe receives up to 16 matching lines from tracked files under the current Git directory. The search ignores case and treats the term literally. Check cited lines against the source. For public web research use the [optional OpenCode web profile](helios.md#opencode) and approve the query separately.
+Circe receives up to 16 matching lines from tracked files under the current Git directory. The search ignores case and treats the term literally. Check cited lines against the source. Use `workflow-d find "fragment" [dir]` for deterministic filename lookups without model tokens. When Everything is running and portable `es.exe` is placed at `$ModelRoot\tools\es\es.exe`, `workflow-d find` queries Everything directly; otherwise it falls back to a bounded 10-second directory walk capped at 20 matches. For public web research use the [optional OpenCode web profile](helios.md#server-and-opencode-settings) and approve the query separately.
 
-Phaethon receives counts and up to four failures, or the last 4 KiB of a UTF-8 log for `diagnose`. Use a sanitized excerpt when logs contain private data. Workflow D sends this material to the local llama.cpp server without shell tools. It leaves an active managed model alone. If the controller is busy, retry later. Model explanations can be wrong. The scripts own the recorded evidence.
+Phaethon receives counts and up to four failures, or the last 4 KiB of a UTF-8 log for `diagnose`. Use a sanitized excerpt when logs contain private data. Workflow D sends this material to the local llama.cpp server without shell tools. The controller reuses a warm server for the requested assistant and swaps an idle Workflow D server when switching between Circe and Phaethon. A newly started server stays warm with prompt caching and unloads weights automatically after 600 idle seconds. Workflow D never interrupts a manually started session of the other assistant. If a manual session is active, stop it or retry later. Model explanations can be wrong. The scripts own the recorded evidence.
 
 ## Install on another Windows setup
 

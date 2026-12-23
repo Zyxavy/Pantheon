@@ -26,8 +26,9 @@ Both Q4 GGUF files total 8.42 GB against Helios's 6 GB of VRAM, and `localhost` 
 1. Wrapper `circe.cmd` or `phaethon.cmd` delegates to `control.ps1` with `-Agent` and `-Action` (`devices/helios/bin/control.ps1:1-4`).
 2. Acquire exclusive lock on `$ModelRoot\state\controller.lock` (`devices/helios/bin/control.ps1:102-104`).
 3. Verify existing PID, start time, executable path, and command line via `Get-ManagedServer` (`devices/helios/bin/control.ps1:12-27`).
-4. On `on`, parse `providers.helios.settings.baseURL` from `$ModelRoot\<agent>.json`, confirm loopback HTTP, stop the other assistant if active, check port availability, and start `llama-server.exe` with 16K Q8 Flash Attention and `--fit-target 384` (`devices/helios/bin/control.ps1:39-67`).
-5. Poll `/health` up to 120 seconds and write `state\<agent>-process.json`; kill the new server on failure (`devices/helios/bin/control.ps1:73-87`).
+4. On `on` or `summarize`, parse `providers.helios.settings.baseURL` from `$ModelRoot\<agent>.json`, confirm loopback HTTP, stop the other assistant if active, check port availability, and start `llama-server.exe` with 16K Q8 Flash Attention, `--jinja`, `--fit-target 384`, `--cache-prompt --cache-ram 512`, and `--sleep-idle-seconds 600` (`devices/helios/bin/control.ps1:39-67`).
+5. Poll `/health` up to 120 seconds and atomically write `state\<agent>-process.json` with `owner` (`manual` or `workflow-d`); kill the new server on failure (`devices/helios/bin/control.ps1:73-93`).
+6. On `summarize`, reuse the requested server when warm, swap an idle `workflow-d` server of the other assistant, and refuse to interrupt a manually started session of the other assistant (`devices/helios/bin/control.ps1:95-133`).
 
 ## If you change this
 

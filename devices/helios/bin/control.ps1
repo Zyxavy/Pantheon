@@ -23,20 +23,21 @@ function Get-ManagedServer([string]$Name) {
         $info.CommandLine -cne $record.command -or !$info.CommandLine.Contains("--alias $Name ")) {
         throw "Cannot verify the $Name process. No process was stopped."
     }
-    return $proc
+    $owner = if ($record.PSObject.Properties['owner'] -and $record.owner) { $record.owner } else { 'manual' }
+    [pscustomobject]@{ Process = $proc; Owner = $owner }
 }
 
-function Stop-ManagedServer([string]$Name, [System.Diagnostics.Process]$Server) {
-    if ($Server) {
-        $Server.Kill()
-        if (!$Server.WaitForExit(10000)) { throw "Timed out stopping $Name." }
+function Stop-ManagedServer([string]$Name, $Server) {
+    if ($Server -and $Server.Process) {
+        $Server.Process.Kill()
+        if (!$Server.Process.WaitForExit(10000)) { throw "Timed out stopping $Name." }
     }
     $file = Join-Path $stateDir "$Name-process.json"
     if (Test-Path -LiteralPath $file) { Remove-Item -LiteralPath $file }
     "$Name is off."
 }
 
-function Start-LocalServer {
+function Start-LocalServer([string]$Owner = 'manual') {
     $config = Get-Content -LiteralPath (Join-Path $base "$Agent.json") -Raw | ConvertFrom-Json
     $url = [uri]$config.providers.helios.settings.baseURL
     if (!$url.IsLoopback -or $url.Scheme -ne 'http' -or $url.Port -lt 1) {
@@ -50,13 +51,14 @@ function Start-LocalServer {
     if ([string]::IsNullOrWhiteSpace([IO.File]::ReadAllText($key))) { throw 'Empty server key.' }
     $other = if ($Agent -eq 'circe') { 'phaethon' } else { 'circe' }
     $active = Get-ManagedServer $other
-    if ($active) { Stop-ManagedServer $other $active }
+    if ($active) { Stop-ManagedServer $other $active | Out-Null }
     if ([Net.NetworkInformation.IPGlobalProperties]::GetIPGlobalProperties().GetActiveTcpListeners().Port -contains $url.Port) {
         throw 'The port is in use. Stop the manual router or other listener first.'
     }
     $options = @('--model', ('"{0}"' -f $model), "--alias $Agent --host $($url.DnsSafeHost) --port $($url.Port)",
-        '--api-key-file', ('"{0}"' -f $key), '--parallel 1 --ctx-size 16384 --reasoning off',
+        '--api-key-file', ('"{0}"' -f $key), '--parallel 1 --ctx-size 16384 --jinja --reasoning off',
         '--flash-attn on --cache-type-k q8_0 --cache-type-v q8_0 --fit-target 384',
+        '--cache-prompt --cache-ram 512 --sleep-idle-seconds 600',
         '--log-file', ('"{0}"' -f $log))
     $startup = New-CimInstance -ClassName Win32_ProcessStartup -ClientOnly -Property @{ShowWindow=[uint16]0}
     $created = Invoke-CimMethod -ClassName Win32_Process -MethodName Create -Arguments @{
@@ -79,8 +81,15 @@ function Start-LocalServer {
             Start-Sleep -Milliseconds 400
         }
         if ($proc.HasExited -or $health.status -ne 'ok') { throw "$Agent failed to start. Check $log" }
-        $record = @{id=$proc.Id; started=$proc.StartTime.ToFileTimeUtc().ToString(); command=$info.CommandLine}
-        $record | ConvertTo-Json | Set-Content -LiteralPath (Join-Path $stateDir "$Agent-process.json") -Encoding UTF8
+        $record = @{
+            id = $proc.Id
+            started = $proc.StartTime.ToFileTimeUtc().ToString()
+            command = $info.CommandLine
+            owner = $Owner
+        }
+        $stateFile = Join-Path $stateDir "$Agent-process.json"
+        $record | ConvertTo-Json | Set-Content -LiteralPath "$stateFile.tmp" -Encoding UTF8
+        Move-Item -LiteralPath "$stateFile.tmp" -Destination $stateFile -Force
     } catch {
         if (!$proc.HasExited -and $proc.Path -eq $exe) { $proc.Kill() }
         throw
@@ -89,9 +98,11 @@ function Start-LocalServer {
 }
 
 function Invoke-LocalSummary {
-    # The controller lock covers the idle check, inference and cleanup.
-    if ((Get-ManagedServer 'circe') -or (Get-ManagedServer 'phaethon')) {
-        throw 'A managed model is busy.'
+    # Reuse the requested server when warm, swap idle workflow-d servers, and never interrupt a manual session of the other assistant.
+    $other = if ($Agent -eq 'circe') { 'phaethon' } else { 'circe' }
+    $otherServer = Get-ManagedServer $other
+    if ($otherServer -and $otherServer.Owner -ne 'workflow-d') {
+        throw "A manually started $other session is active. Stop it or retry later."
     }
     [Console]::InputEncoding = [Text.Encoding]::UTF8
     $inputText = [Console]::In.ReadToEnd()
@@ -113,28 +124,27 @@ function Invoke-LocalSummary {
             @{role='user'; content=$inputText}
         )
     } | ConvertTo-Json -Depth 5 -Compress
-    Start-LocalServer | Out-Null
-    try {
-        $headers = @{ Authorization = 'Bearer ' + [IO.File]::ReadAllText($key).Trim() }
-        $endpoint = $url.AbsoluteUri.TrimEnd('/') + '/chat/completions'
-        $answer = Invoke-RestMethod -Uri $endpoint -Headers $headers -Method Post -TimeoutSec 90 -MaximumRedirection 0 `
-            -ContentType 'application/json' -Body ([Text.Encoding]::UTF8.GetBytes($body))
-        [Console]::OutputEncoding = [Text.Encoding]::UTF8
-        $answer.choices[0].message.content
-    } finally {
-        Stop-ManagedServer $Agent (Get-ManagedServer $Agent) | Out-Null
+    $current = Get-ManagedServer $Agent
+    if (!$current) {
+        Start-LocalServer 'workflow-d' | Out-Null
     }
+    $headers = @{ Authorization = 'Bearer ' + [IO.File]::ReadAllText($key).Trim() }
+    $endpoint = $url.AbsoluteUri.TrimEnd('/') + '/chat/completions'
+    $answer = Invoke-RestMethod -Uri $endpoint -Headers $headers -Method Post -TimeoutSec 90 -MaximumRedirection 0 `
+        -ContentType 'application/json' -Body ([Text.Encoding]::UTF8.GetBytes($body))
+    [Console]::OutputEncoding = [Text.Encoding]::UTF8
+    $answer.choices[0].message.content
 }
 
 function Invoke-Controller {
     if ($Action -eq 'summarize') { Invoke-LocalSummary; return }
-    $proc = Get-ManagedServer $Agent
+    $server = Get-ManagedServer $Agent
     if ($Action -eq 'status') {
-        if ($proc) { "$Agent is on." } else { "$Agent is off." }
-    } elseif ($Action -eq 'off' -or ($Action -eq 'toggle' -and $proc)) {
-        Stop-ManagedServer $Agent $proc
-    } elseif ($proc) { "$Agent is already on." }
-    else { Start-LocalServer }
+        if ($server) { "$Agent is on." } else { "$Agent is off." }
+    } elseif ($Action -eq 'off' -or ($Action -eq 'toggle' -and $server)) {
+        Stop-ManagedServer $Agent $server
+    } elseif ($server) { "$Agent is already on." }
+    else { Start-LocalServer 'manual' }
 }
 
 try {

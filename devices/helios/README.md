@@ -11,10 +11,8 @@ Helios is my Acer laptop running Windows 11. I run [T3 Code](../../setup/t3-code
 
 ## Local assistants
 
-I use [Circe](../../projects/circe/README.md) to search files and [Phaethon](../../projects/phaethon/README.md) to investigate small bugs. The [Windows setup guide](../../setup/helios.md) covers installation, download recovery, the local server, and the OpenCode launchers.
+I use [Circe](../../projects/circe/README.md) to search files and [Phaethon](../../projects/phaethon/README.md) to investigate small bugs. The [Windows setup guide](../../setup/helios.md) covers installation, download recovery, the local server, the OpenCode tool-filter plugin, and the launchers.
 [Workflow D](../../setup/workflow-d.md) runs the desktop and Android checks. Use `workflow-d list` to see the installed suites.
-
-I use [Circe](../../projects/circe/README.md) to find files and [Phaethon](../../projects/phaethon/README.md) to investigate small bugs. The [Windows setup guide](../../setup/helios.md) covers installation, download recovery, the local server and the OpenCode launchers.
 
 | Assistant | Model | File size |
 | --- | --- | ---: |

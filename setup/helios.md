@@ -32,9 +32,34 @@ Both assistants share the [Windows CUDA build](https://github.com/ggml-org/llama
 | `--parallel 1` | Give the active request the full 16,384-token window. |
 | `--flash-attn on` with Q8 KV caches | Lower memory use at the same or higher speed in the [Helios benchmarks](../benchmarks/README.md#helios-comparison). |
 | `--fit-target 384` | Ask llama.cpp to leave a 384 MiB GPU margin during layer placement. |
-| `--reasoning off` | Limit latency on short lookups and keep runs consistent. |
+| `--jinja` and `--reasoning off` | Enable tool-call templates, limit latency on short lookups, and keep runs consistent. |
+| `--cache-prompt --cache-ram 512` | Reuse system-prompt KV caches across repeated requests without exceeding 512 MiB of cache RAM. |
+| `--sleep-idle-seconds 600` | Unload weights after ten idle minutes while keeping the listener ready to wake on the next request. |
 
-In OpenCode 2.5.1, register one local OpenAI-compatible provider with models `circe` and `phaethon`, restrict provider access to that local provider, match helper models to the active model so title requests do not swap weights, and cap replies at 2,048 tokens. Keep web search off by default; the optional web profile uses TinyFish and asks before sending any query. Use `--standalone` when running isolated test sessions.
+In OpenCode 2.5.1, register one local OpenAI-compatible provider named `helios` with models `circe` and `phaethon`, and restrict provider access to `helios`. Match `small_model`, `agents.title.model`, and `agents.compaction.model` to the active model so helper calls do not swap weights. Turn off automatic compaction with `"compaction": {"auto": false}`, cap reply length at 2,048 tokens, and cap agent steps (`6` for Circe, `8` for Phaethon) to prevent retry loops.
+
+Add two rules to each agent's `system` field (adapted from [Pan on Hermes](../projects/pan/SPEC.md)):
+
+- **Stop on denial.** End the turn immediately if a tool permission is rejected and reply only `Denied` without retrying or calling another tool.
+- **Snippet-first web search.** In web profiles, start with `websearch`, answer from snippets instead of fetching long pages that overflow the 16K window, copy one supporting URL verbatim, and stop immediately if `websearch` returns HTTP 429.
+
+Keep web search off by default. For steady web lookups, configure Tavily, Exa, and Firecrawl via `opencode auth login` and set `"websearch": {"provider": "random"}` in the web profiles. TinyFish works without an API key for light testing, though repeated queries hit HTTP 429. Use `--standalone` when running isolated test sessions.
+
+### Filter OpenCode tool schemas
+
+Unfiltered T3 Code session tools and inherited MCP servers can push a 16K request over its context limit. Install [helios-tools.mjs](../devices/helios/opencode/helios-tools.mjs) into `$ModelRoot\.opencode\plugins\helios-tools.js` after running its unit tests.
+
+```powershell
+node --test devices\helios\tests\helios-tools.test.mjs
+New-Item -ItemType Directory -Force -Path "$ModelRoot\.opencode\plugins" | Out-Null
+Copy-Item -Path devices\helios\opencode\helios-tools.mjs -Destination "$ModelRoot\.opencode\plugins\helios-tools.js" -Force
+```
+
+For `helios/circe` and `helios/phaethon`, the plugin filters `context`, `compaction`, and `generate` hooks without granting permissions:
+
+- `circe` keeps only `read`, `glob`, `grep`, `websearch`, and `webfetch`.
+- `phaethon` and `build` keep only OpenCode native file, shell, and web tools.
+- Helper and unknown agents on Helios models receive zero tools. Other providers and models stay untouched.
 
 ## Running and stopping
 

@@ -11,7 +11,7 @@ const root = path.dirname(__dirname)
 const suites = path.join(__dirname, 'suites')
 const runs = path.join(__dirname, 'runs')
 const control = path.join(root, 'bin', 'control.ps1')
-const help = 'workflow-d skill | research TERM | diagnose FILE | list | new NAME | run NAME [--no-ai] | show [ID] | explain ID'
+const help = 'workflow-d skill | research TERM | find TERM [DIR] | diagnose FILE | list | new NAME | run NAME [--no-ai] | show [ID] | explain ID'
 
 function suitePath(name) {
   if (!/^[a-z][a-z0-9_-]{0,47}$/.test(name ?? '')) throw Error(help)
@@ -95,6 +95,58 @@ function research(term) {
   if (!ask('circe', { term, matches })) process.exitCode = 2
 }
 
+function findFiles(term, dir) {
+  const clean = (term ?? '').trim()
+  if (!clean || clean.length > 120 || clean.startsWith('-') || clean.includes('..') || /[\\/*?<>"|!;:\^]/.test(clean)) {
+    throw Error('Invalid search term. Use a plain filename fragment without path or operator characters.')
+  }
+  const searchDir = dir ? path.resolve(dir) : null
+  if (searchDir && (!fs.existsSync(searchDir) || !fs.statSync(searchDir).isDirectory())) {
+    throw Error('Search directory does not exist.')
+  }
+  const esExe = path.join(root, 'tools', 'es', 'es.exe')
+  if (fs.existsSync(esExe)) {
+    const args = ['-n', '20', '-sort', 'name']
+    if (searchDir) args.push('-path', searchDir)
+    args.push(clean)
+    const es = spawnSync(esExe, args, { windowsHide: true, encoding: 'utf8', timeout: 10000 })
+    if (es.status === 0 && !es.error) {
+      const lines = (es.stdout ?? '').trim().split(/\r?\n/).filter(Boolean)
+      console.log(lines.length ? lines.join('\n') : 'No matches.')
+      return
+    }
+    console.error('Warning: Everything CLI unavailable; falling back to directory walk.')
+  }
+  const base = searchDir ?? process.cwd()
+  const needle = clean.toLowerCase()
+  const skip = new Set(['.git', 'node_modules', 'target', 'dist', 'build', '.venv', '__pycache__'])
+  const deadline = Date.now() + 10000
+  const stack = [base]
+  const matches = []
+  let truncated = false
+  let timedOut = false
+  while (stack.length) {
+    if (Date.now() > deadline) { timedOut = true; break }
+    const current = stack.pop()
+    let entries
+    try { entries = fs.readdirSync(current, { withFileTypes: true }) } catch { continue }
+    for (const entry of entries) {
+      if (entry.isSymbolicLink()) continue
+      const full = path.join(current, entry.name)
+      if (entry.isDirectory()) {
+        if (!skip.has(entry.name)) stack.push(full)
+      } else if (entry.name.toLowerCase().includes(needle)) {
+        matches.push(full)
+        if (matches.length >= 20) { truncated = true; break }
+      }
+    }
+    if (truncated) break
+  }
+  console.log(matches.length ? matches.join('\n') : 'No matches.')
+  if (truncated) console.log('Warning: Stopped at 20 matches. Narrow the term or directory.')
+  if (timedOut) console.log('Warning: Directory walk reached the 10-second limit.')
+}
+
 function diagnose(file) {
   const fd = fs.openSync(file, 'r')
   try {
@@ -121,6 +173,8 @@ function main(args) {
     console.log(fs.readFileSync(path.join(__dirname, 'SKILL.md'), 'utf8'))
   } else if (action === 'research' && args.length === 2 && name.trim()) {
     research(name)
+  } else if (action === 'find' && (args.length === 2 || args.length === 3) && name.trim()) {
+    findFiles(name, option)
   } else if (action === 'diagnose' && args.length === 2) {
     diagnose(name)
   } else if (action === 'list' && !name) {
