@@ -2,6 +2,7 @@
 param(
     [Parameter(Mandatory)] [string] $ModelRoot,
     [string] $RepoRoot = '',
+    [string] $SkillsRoot = (Join-Path $HOME '.agents\skills'),
     [switch] $Audit
 )
 $ErrorActionPreference = 'Stop'
@@ -129,7 +130,7 @@ function New-ProfileTemplate($agent, $port) {
                 model = 'atlas/maia'
                 description = 'Read-only local search and Q&A'
                 steps = 6
-                system = ('Use the available tools for local facts. Never invent file contents. Be concise.' + $denyRule)
+                system = ('Use the available tools for local facts. Never invent file contents. Be concise; keep turns short to avoid AVX1 prefill lag.' + $denyRule)
                 permissions = @(
                     [ordered]@{ action = '*'; resource = '*'; effect = 'deny' },
                     [ordered]@{ action = 'read'; resource = '*'; effect = 'allow' },
@@ -142,7 +143,7 @@ function New-ProfileTemplate($agent, $port) {
                 model = 'atlas/hyas'
                 description = 'Fast utility scripts, SQL, and small edits'
                 steps = 6
-                system = ('Use the available tools for local facts. Keep edits minimal and focused. Never invent file contents. Be concise.' + $denyRule)
+                system = ('Use the available tools for local facts. Keep edits minimal and focused. Never invent file contents. Be concise; keep turns short to avoid AVX1 prefill lag.' + $denyRule)
                 permissions = @(
                     [ordered]@{ action = '*'; resource = '*'; effect = 'deny' },
                     [ordered]@{ action = 'read'; resource = '*'; effect = 'allow' },
@@ -251,7 +252,8 @@ $managedFiles = @(
     @((Join-Path $source 'bin\aegle.cmd'), (Join-Path $ModelRoot 'bin\aegle.cmd')),
     @((Join-Path $source 'bin\atlas-files.cmd'), (Join-Path $ModelRoot 'bin\atlas-files.cmd')),
     @((Join-Path $source 'opencode\atlas-tools.mjs'), (Join-Path $ModelRoot '.opencode\plugins\atlas-tools.js')),
-    @((Join-Path $source 'tools\aegle.py'), (Join-Path $ModelRoot 'tools\ocr\aegle.py'))
+    @((Join-Path $source 'tools\aegle.py'), (Join-Path $ModelRoot 'tools\ocr\aegle.py')),
+    @((Join-Path $RepoRoot 'skills\pantheon\SKILL.md'), (Join-Path $SkillsRoot 'pantheon\SKILL.md'))
 )
 foreach ($pair in $managedFiles) {
     Copy-ManagedFile $pair[0] $pair[1]

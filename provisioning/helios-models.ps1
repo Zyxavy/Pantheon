@@ -307,7 +307,8 @@ $managedFiles = @(
     @((Join-Path $source 'chariot\run.cjs'), (Join-Path $ModelRoot 'chariot\run.cjs')),
     @((Join-Path $source 'chariot\reporter.cjs'), (Join-Path $ModelRoot 'chariot\reporter.cjs')),
     @((Join-Path $source 'chariot\SKILL.md'), (Join-Path $ModelRoot 'chariot\SKILL.md')),
-    @((Join-Path $source 'chariot\SKILL.md'), (Join-Path $SkillsRoot 'chariot\SKILL.md'))
+    @((Join-Path $source 'chariot\SKILL.md'), (Join-Path $SkillsRoot 'chariot\SKILL.md')),
+    @((Join-Path $RepoRoot 'skills\pantheon\SKILL.md'), (Join-Path $SkillsRoot 'pantheon\SKILL.md'))
 )
 foreach ($suite in (Get-ChildItem (Join-Path $source 'chariot\suites') -Filter '*.test.cjs' -ErrorAction SilentlyContinue)) {
     $managedFiles += ,@($suite.FullName, (Join-Path $ModelRoot "chariot\suites\$($suite.Name)"))

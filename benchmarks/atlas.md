@@ -18,12 +18,17 @@ All runs used `-p 256 -n 64 -r 2 -lm none -fa on -ctk q8_0 -ctv q8_0`.
 
 On a 4-core/4-thread Sandy Bridge CPU running Windows 11, using `--threads 3 --threads-batch 4` avoids OS scheduler contention during token generation while still using all 4 cores for prompt prefill.
 
-## Specialist cold-run latency
+## Specialist and workflow latency (cold vs warm)
 
-| Specialist | Model / Runtime | Task | Cold elapsed | Result |
-| --- | --- | --- | ---: | --- |
-| **Calypso** (`embed`) | `embeddinggemma-300M-Q8_0` (`atlas-tools.exe` -> `llama-server --embedding`) | Query + 3 candidates | 1.59 s | Top match `0.5238` vs `0.3436` / `0.3185` (1.84 s in Python) |
-| **Calypso** (`rerank`) | `bge-reranker-v2-m3-Q4_K_M` (`atlas-tools.exe` -> `llama-server --reranking`) | Query + 3 candidates | 3.13 s | Top match `-5.42` vs `-10.64` / `-10.98` (3.44 s in Python) |
-| **Aegle** (OCR) | `rapidocr-onnxruntime 1.4.4` (`onnxruntime 1.32.0`) | Synthetic PNG banner | 6.19 s | Exact text match on first run |
+Warm Calypso servers bind `127.0.0.1:18091` (embed) and `127.0.0.1:18092` (rerank) with `--sleep-idle-seconds 180` via `Win32_Process.Create`.
+
+| Workflow | Model / Runtime | Cold | Warm | Result / Viability |
+| --- | --- | ---: | ---: | --- |
+| **Calypso** (`embed`) | `embeddinggemma-300M-Q8_0` (`atlas-tools.exe`) | 2.83 s | **213 ms** | Top match `0.5238` vs `0.3436`; **viable** |
+| **Calypso** (`rerank`) | `bge-reranker-v2-m3-Q4_K_M` (`atlas-tools.exe`) | 4.25 s | **509 ms** | Top match `-5.42` vs `-10.64`; **viable** |
+| **Rust MCP** (`atlas-tools mcp`) | 3 JSON-RPC calls incl. warm `atlas_embed` | — | **124 ms** | Registered in T3 Code as `atlas`; **viable** |
+| **Aegle** (`ocr`) | `rapidocr-onnxruntime 1.4.4` (`onnxruntime 1.32.0`) | 6.19 s | — | Exact text match on PNG; **viable** |
+| **Hyas** (`summarize`) | `LFM3-1.7B-Q4_K_M` (`hyas summarize`) | 23.73 s | **9.89 s** | Accurate 60-word log summary; **viable when warm** |
+| **Maia** (`review`) | `Qwen3.5-2B-Q4_K_M` (`maia review`) | 20.49 s | 2.09 s | **Missed hardcoded secret & debug print**; **not viable for security/bug review** |
 
 `jina-reranker-v3-Q4_K_M.gguf` was also tested under `llama-server --reranking` and returned default pooling warnings (`pooling_type [-1]`) with inverted scores because its listwise projector is not handled by standard `llama-server` reranking; it was replaced with `bge-reranker-v2-m3-Q4_K_M.gguf` and removed.

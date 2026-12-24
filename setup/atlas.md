@@ -66,11 +66,13 @@ Add `D:\Models\bin` to your user `Path` (handled automatically by `atlas-models.
 | `maia status` / `hyas status` | Check the saved process identity without sending a request. |
 | `maia toggle` / `hyas toggle` | Start the assistant if off, or stop it if on. |
 | `maia off` / `hyas off` | Stop the assistant and free RAM. |
-| `calypso embed "<query>" "<doc1>" "<doc2>" ...` | Embed and rank candidate strings on CPU with `embeddinggemma-300M-Q8_0`. |
-| `calypso rerank "<query>" "<doc1>" "<doc2>" ...` | Cross-encoder rerank candidate strings on CPU with `bge-reranker-v2-m3-Q4_K_M`. |
+| `<stdin> \| hyas summarize` / `maia review` | One-shot piped summarization or diff check (note: 2B diff review missed a seeded secret in benchmarks; use deterministic scanners or Helios/cloud for security review). |
+| `calypso embed "<query>" "<doc1>" "<doc2>" ...` | Embed and rank candidate strings on CPU with warm `embeddinggemma-300M-Q8_0` (180 s idle sleep on `127.0.0.1:18091`). |
+| `calypso rerank "<query>" "<doc1>" "<doc2>" ...` | Cross-encoder rerank candidate strings on CPU with warm `bge-reranker-v2-m3-Q4_K_M` (180 s idle sleep on `127.0.0.1:18092`). |
 | `aegle <image-or-pdf> [--dpi 150] [--json]` | Extract text from an image or PDF on CPU via RapidOCR (`onnxruntime`). |
 | `atlas-files find <query> [--ext pdf] [--limit 20]` | Search filenames via Everything CLI (`es.exe`) with capped output. |
 | `atlas-files disk [D:\] [--top 15] [--files]` | Report top largest folders/files via `WizTree64.exe` CLI with capped output. |
+| `atlas-tools.exe mcp` | Native Rust stdio MCP server registered in T3 Code as `atlas` (`atlas_find`, `atlas_disk`, `atlas_embed`, `atlas_rerank`, `atlas_ocr`). |
 
 ## Recommended Windows tweaks
 
