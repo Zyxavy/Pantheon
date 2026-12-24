@@ -1,3 +1,3 @@
 @echo off
-python "%~dp0..\tools\es\atlas-files.py" %*
+"%~dp0atlas-tools.exe" %*
 exit /b %errorlevel%

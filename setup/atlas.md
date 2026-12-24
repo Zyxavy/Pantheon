@@ -9,10 +9,10 @@ Place models and runtimes under `$ModelRoot` on `D:\Models` (outside this checko
 | Directory | Contents |
 | --- | --- |
 | `runtime` | Windows x64 CPU build of llama.cpp (`b13683`, auto-loads `ggml-cpu-sandybridge.dll`) |
-| `bin` | Installed `control.ps1`, `maia.cmd`, `hyas.cmd`, `calypso.cmd`, and `aegle.cmd` launchers |
+| `bin` | Installed `control.ps1`, `atlas-tools.exe` (Rust CLI), `maia.cmd`, `hyas.cmd`, `calypso.cmd`, `atlas-files.cmd`, and `aegle.cmd` launchers |
 | `state` | Local server API key (`secret`), process state files, and server logs |
 | `tools\es` | Portable Everything CLI (`es.exe` 1.1.1.40) |
-| `tools\rag` | Calypso (`calypso.py`, `embeddinggemma-300M-Q8_0.gguf`, `bge-reranker-v2-m3-Q4_K_M.gguf`) |
+| `tools\rag` | Calypso weights (`embeddinggemma-300M-Q8_0.gguf`, `bge-reranker-v2-m3-Q4_K_M.gguf`) served via `atlas-tools.exe` |
 | `tools\ocr` | Aegle (`aegle.py` and dedicated `uv` venv with `rapidocr-onnxruntime`, `pypdfium2`, and `pillow`) |
 | `tmp` | Download chunks and scratch files |
 | `.opencode\plugins` | Installed `atlas-tools.js` tool-filter plugin |

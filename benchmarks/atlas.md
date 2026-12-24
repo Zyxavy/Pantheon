@@ -22,8 +22,8 @@ On a 4-core/4-thread Sandy Bridge CPU running Windows 11, using `--threads 3 --t
 
 | Specialist | Model / Runtime | Task | Cold elapsed | Result |
 | --- | --- | --- | ---: | --- |
-| **Calypso** (`embed`) | `embeddinggemma-300M-Q8_0` (`llama-server --embedding`) | Query + 3 candidates | 1.84 s | Top match `0.5238` vs `0.3436` / `0.3185` |
-| **Calypso** (`rerank`) | `bge-reranker-v2-m3-Q4_K_M` (`llama-server --reranking`) | Query + 3 candidates | 3.44 s | Top match `-5.42` vs `-10.64` / `-10.98` |
+| **Calypso** (`embed`) | `embeddinggemma-300M-Q8_0` (`atlas-tools.exe` -> `llama-server --embedding`) | Query + 3 candidates | 1.59 s | Top match `0.5238` vs `0.3436` / `0.3185` (1.84 s in Python) |
+| **Calypso** (`rerank`) | `bge-reranker-v2-m3-Q4_K_M` (`atlas-tools.exe` -> `llama-server --reranking`) | Query + 3 candidates | 3.13 s | Top match `-5.42` vs `-10.64` / `-10.98` (3.44 s in Python) |
 | **Aegle** (OCR) | `rapidocr-onnxruntime 1.4.4` (`onnxruntime 1.32.0`) | Synthetic PNG banner | 6.19 s | Exact text match on first run |
 
 `jina-reranker-v3-Q4_K_M.gguf` was also tested under `llama-server --reranking` and returned default pooling warnings (`pooling_type [-1]`) with inverted scores because its listwise projector is not handled by standard `llama-server` reranking; it was replaced with `bge-reranker-v2-m3-Q4_K_M.gguf` and removed.

@@ -40,14 +40,14 @@ After installing Models, follow the [Atlas setup guide](../../setup/atlas.md) to
 
 ## Desktop
 
-Atlas stores its own sanitized YASB, komorebi, and whkd templates under [devices/atlas/desktop/](desktop/) and shares the 16 wallpapers from [devices/hermes/desktop/wallpapers/](../hermes/desktop/wallpapers/).
+Atlas stores its own sanitized YASB, komorebi, and whkd templates under [devices/atlas/desktop/](desktop/) along with [29 wallpapers](desktop/wallpapers/). I do not own any of these wallpapers; see [desktop/wallpapers/README.md](desktop/wallpapers/README.md) for credits and removal requests.
 
 | Template | Default Windows destination |
 | --- | --- |
 | [Bar](desktop/config.yaml) and [theme](desktop/styles.css) | `%USERPROFILE%\.config\yasb\` |
 | [Window manager](desktop/komorebi.json) | `%USERPROFILE%\komorebi.json` |
 | [Shortcuts](desktop/whkdrc) | `%USERPROFILE%\.config\whkdrc` |
-| [Wallpapers](../hermes/desktop/wallpapers/) | `%USERPROFILE%\Pictures\wallpapers\` |
+| [Wallpapers](desktop/wallpapers/) | `%USERPROFILE%\Pictures\wallpapers\` |
 
 ## Storage layout
 

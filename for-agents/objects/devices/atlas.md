@@ -28,7 +28,7 @@ Citations: `devices/atlas/README.md:1-29`, `setup/atlas.md:1-76`, `benchmarks/at
 
 ## Connected to
 
-- **owns:** `devices/atlas/bin/control.ps1`, `devices/atlas/opencode/atlas-tools.mjs`, `devices/atlas/tools/calypso.py`, `devices/atlas/tools/aegle.py`, `provisioning/atlas-models.ps1`
+- **owns:** `devices/atlas/bin/control.ps1`, `devices/atlas/opencode/atlas-tools.mjs`, `projects/atlas-tools/`, `devices/atlas/tools/aegle.py`, `provisioning/atlas-models.ps1`
 - **owned-by:** [Pantheon](../../../README.md)
 - **joins:** [Helios](helios.md), [Hermes](hermes.md) via T3 Connect
 - **looks-like-but-is-not:** [Helios](helios.md) (CUDA GPU); Atlas uses CPU-only `llama.cpp` (`ggml-cpu-sandybridge.dll`) and ONNX Runtime

@@ -157,14 +157,24 @@ if ($desktop) {
     $whkd = if ($env:WHKD_CONFIG_HOME) { $env:WHKD_CONFIG_HOME } else { "$HOME\.config" }
     $WallpaperDirectory = Assert-AbsoluteWindowsPath $WallpaperDirectory '-WallpaperDirectory'
     if (!$inspect) { [IO.Directory]::CreateDirectory($WallpaperDirectory) | Out-Null }
-    $wallpapers = @(
-        'ascent.png', 'capsule.png', 'crossing.jpg', 'folds.png',
-        'gaze.jpg', 'marble.jpg', 'mesh.png', 'orbit.png',
-        'portrait.png', 'relief.png', 'saturn.jpg', 'skyline.webp',
-        'still-life.jpg', 'transit.png', 'veil.jpg', 'voyager.jpg'
-    )
+    $deviceWallpapers = Join-Path $deviceDesktop 'wallpapers'
+    if (Test-Path -LiteralPath $deviceWallpapers -PathType Container) {
+        $wallpaperSource = $deviceWallpapers
+        $wallpapers = @(Get-ChildItem -LiteralPath $deviceWallpapers -File |
+            Where-Object { $_.Extension -match '^\.(png|jpg|jpeg|webp)$' } |
+            Sort-Object Name |
+            Select-Object -ExpandProperty Name)
+    } else {
+        $wallpaperSource = Join-Path $desktopBase 'wallpapers'
+        $wallpapers = @(
+            'ascent.png', 'capsule.png', 'crossing.jpg', 'folds.png',
+            'gaze.jpg', 'marble.jpg', 'mesh.png', 'orbit.png',
+            'portrait.png', 'relief.png', 'saturn.jpg', 'skyline.webp',
+            'still-life.jpg', 'transit.png', 'veil.jpg', 'voyager.jpg'
+        )
+    }
     foreach ($image in $wallpapers) {
-        Install-Template "$desktopBase\wallpapers\$image" (Join-Path $WallpaperDirectory $image)
+        Install-Template (Join-Path $wallpaperSource $image) (Join-Path $WallpaperDirectory $image)
     }
     $template = "$desktopConfigBase\config.yaml"
     $bar = [IO.File]::ReadAllText($template).Replace('%USERPROFILE%\Pictures\wallpapers', $WallpaperDirectory.Replace("'", "''"))

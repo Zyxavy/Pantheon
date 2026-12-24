@@ -13,6 +13,7 @@
     "OpenJS.NodeJS.LTS",
     "Python.PythonInstallManager",
     "astral-sh.uv",
+    "Rustlang.Rustup",
     "Anomaly.OpenCode.Desktop",
     "voidtools.Everything"
   ],

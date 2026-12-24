@@ -163,11 +163,10 @@ if ($Audit) {
         'runtime\llama-server.exe',
         'Qwen3.5-2B-Q4_K_M.gguf',
         'LFM3-1.7B-Q4_K_M.gguf',
+        'bin\atlas-tools.exe',
         'tools\es\es.exe',
-        'tools\es\atlas-files.py',
         'tools\rag\embeddinggemma-300M-Q8_0.gguf',
         'tools\rag\bge-reranker-v2-m3-Q4_K_M.gguf',
-        'tools\rag\calypso.py',
         'tools\ocr\aegle.py',
         'tools\ocr\env\Scripts\python.exe',
         'state\secret',
@@ -192,6 +191,15 @@ if ($Audit) {
         if ($item.ExtractTo) {
             Expand-Archive -LiteralPath $item.Dest -DestinationPath $item.ExtractTo -Force
         }
+    }
+
+    $toolsManifest = Join-Path $RepoRoot 'projects\atlas-tools\Cargo.toml'
+    if ((Get-Command cargo -ErrorAction SilentlyContinue) -and (Test-Path -LiteralPath $toolsManifest -PathType Leaf)) {
+        $env:CARGO_TARGET_DIR = Join-Path $ModelRoot 'tmp\atlas-tools-target'
+        cargo build --locked --release --manifest-path $toolsManifest
+        if ($LASTEXITCODE -ne 0) { throw 'atlas-tools build failed.' }
+        Copy-Item (Join-Path $env:CARGO_TARGET_DIR 'release\atlas-tools.exe') (Join-Path $ModelRoot 'bin\atlas-tools.exe') -Force
+        Write-Host '[built] bin\atlas-tools.exe'
     }
 
     $ocrPy = Join-Path $ModelRoot 'tools\ocr\env\Scripts\python.exe'
@@ -243,8 +251,6 @@ $managedFiles = @(
     @((Join-Path $source 'bin\aegle.cmd'), (Join-Path $ModelRoot 'bin\aegle.cmd')),
     @((Join-Path $source 'bin\atlas-files.cmd'), (Join-Path $ModelRoot 'bin\atlas-files.cmd')),
     @((Join-Path $source 'opencode\atlas-tools.mjs'), (Join-Path $ModelRoot '.opencode\plugins\atlas-tools.js')),
-    @((Join-Path $source 'tools\atlas-files.py'), (Join-Path $ModelRoot 'tools\es\atlas-files.py')),
-    @((Join-Path $source 'tools\calypso.py'), (Join-Path $ModelRoot 'tools\rag\calypso.py')),
     @((Join-Path $source 'tools\aegle.py'), (Join-Path $ModelRoot 'tools\ocr\aegle.py'))
 )
 foreach ($pair in $managedFiles) {
