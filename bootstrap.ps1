@@ -1,7 +1,7 @@
 #requires -Version 5.1
 [CmdletBinding(SupportsShouldProcess)]
 param(
-    [ValidateSet('Hermes','Helios')] [string] $Device = 'Hermes',
+    [ValidateSet('Hermes','Helios','Atlas')] [string] $Device = 'Hermes',
     [switch] $Audit,
     [switch] $Minimal,
     [switch] $Full,
@@ -16,7 +16,11 @@ if ($Minimal -and $Full) { throw 'Choose either -Minimal or -Full.' }
 if ($DesktopOnly -and ($Minimal -or $Full -or $Include.Count)) { throw 'Use -DesktopOnly on its own.' }
 if ($Device -eq 'Hermes') {
     foreach ($opt in 'Models','Flutter','Utilities') {
-        if ($Include -contains $opt) { throw "-Include $opt is for Helios only." }
+        if ($Include -contains $opt) { throw "-Include $opt is not supported on Hermes." }
+    }
+} elseif ($Device -eq 'Atlas') {
+    foreach ($opt in 'Pan','Android','Flutter') {
+        if ($Include -contains $opt) { throw "-Include $opt is not supported on Atlas." }
     }
 } else {
     if ($Include -contains 'Pan') { throw '-Include Pan is for Hermes only. Use -Include Models on Helios.' }
@@ -25,14 +29,16 @@ if ($Device -eq 'Hermes') {
 $inspect = $Audit -or $WhatIfPreference
 $base = Join-Path $PSScriptRoot ("devices\" + $Device.ToLowerInvariant())
 $desktopBase = Join-Path $PSScriptRoot 'devices\hermes\desktop'
+$deviceDesktop = Join-Path $base 'desktop'
+$desktopConfigBase = if (Test-Path -LiteralPath (Join-Path $deviceDesktop 'config.yaml') -PathType Leaf) { $deviceDesktop } else { $desktopBase }
 $profileData = Get-Content -Raw -LiteralPath "$base\profile.json" | ConvertFrom-Json
 $desktop = !$Minimal -or $Include -contains 'Desktop'
-$android = $Full -or $Include -contains 'Android'
+$android = ($Device -ne 'Atlas') -and ($Full -or $Include -contains 'Android')
 $skills = $Full -or $Include -contains 'Skills'
 $pan = ($Device -eq 'Hermes') -and ($Full -or $Include -contains 'Pan')
-$models = ($Device -eq 'Helios') -and ($Full -or $Include -contains 'Models')
+$models = ($Device -in 'Helios','Atlas') -and ($Full -or $Include -contains 'Models')
 $flutter = ($Device -eq 'Helios') -and ($Full -or $Include -contains 'Flutter')
-$utilities = ($Device -eq 'Helios') -and ($Full -or $Include -contains 'Utilities')
+$utilities = ($Device -in 'Helios','Atlas') -and ($Full -or $Include -contains 'Utilities')
 
 $packages = @()
 if ($Device -eq 'Hermes') {
@@ -91,7 +97,7 @@ $free = [math]::Floor($drive.Free / 1GB)
 Write-Host "Windows ($($sysDriveName):) free space: $free GiB"
 if ($free -lt $profileData.reserveGiB) { Write-Warning "Below the $Device storage reserve." }
 
-if ($Device -eq 'Helios') {
+if ($Device -in 'Helios','Atlas') {
     if ([string]::IsNullOrWhiteSpace($DataRoot)) {
         $defaultDrive = "$($profileData.defaultDataDrive):\"
         if (Test-Path -LiteralPath $defaultDrive) { $DataRoot = $defaultDrive }
@@ -104,12 +110,13 @@ if ($Device -eq 'Helios') {
     $ModelRoot = Assert-AbsoluteWindowsPath $ModelRoot '-ModelRoot'
 
     $dataDriveName = $DataRoot.Substring(0, 1)
+    $dataReserve = if ($profileData.PSObject.Properties['dataReserveGiB']) { $profileData.dataReserveGiB } else { $profileData.reserveGiB }
     if ($dataDriveName -ne $sysDriveName) {
         $dataDrive = Get-PSDrive -Name $dataDriveName -ErrorAction SilentlyContinue
         if ($dataDrive) {
             $dataFree = [math]::Floor($dataDrive.Free / 1GB)
             Write-Host "Data ($($dataDriveName):) free space: $dataFree GiB"
-            if ($dataFree -lt $profileData.reserveGiB) { Write-Warning "Below the $Device data drive reserve." }
+            if ($dataFree -lt $dataReserve) { Write-Warning "Below the $Device data drive reserve." }
         }
     } else {
         $dataFree = $free
@@ -129,8 +136,9 @@ if ($Device -eq 'Hermes' -and !$DesktopOnly) {
     }
 }
 
-if ($Device -eq 'Helios' -and !$DesktopOnly) {
-    foreach ($folder in 'Projects','dev','.pip-cache','.uv-cache','.npm-cache') {
+if ($Device -in 'Helios','Atlas' -and !$DesktopOnly) {
+    $dataFolders = if ($Device -eq 'Helios') { @('Projects','dev','.pip-cache','.uv-cache','.npm-cache') } else { @('Projects','.pip-cache','.uv-cache','.npm-cache') }
+    foreach ($folder in $dataFolders) {
         $path = Join-Path $DataRoot $folder
         if (!(Test-Path -LiteralPath $path -PathType Container)) {
             if ($inspect) { Write-Host "[create] $path" }
@@ -158,12 +166,12 @@ if ($desktop) {
     foreach ($image in $wallpapers) {
         Install-Template "$desktopBase\wallpapers\$image" (Join-Path $WallpaperDirectory $image)
     }
-    $template = "$desktopBase\config.yaml"
+    $template = "$desktopConfigBase\config.yaml"
     $bar = [IO.File]::ReadAllText($template).Replace('%USERPROFILE%\Pictures\wallpapers', $WallpaperDirectory.Replace("'", "''"))
     Install-Template $template (Join-Path $yasb 'config.yaml') $bar
-    Install-Template "$desktopBase\styles.css" (Join-Path $yasb 'styles.css')
-    Install-Template "$desktopBase\komorebi.json" (Join-Path $komo 'komorebi.json')
-    Install-Template "$desktopBase\whkdrc" (Join-Path $whkd 'whkdrc')
+    Install-Template "$desktopConfigBase\styles.css" (Join-Path $yasb 'styles.css')
+    Install-Template "$desktopConfigBase\komorebi.json" (Join-Path $komo 'komorebi.json')
+    Install-Template "$desktopConfigBase\whkdrc" (Join-Path $whkd 'whkdrc')
 }
 
 $distros = @()
@@ -195,9 +203,10 @@ if ($desktop -and $inspect) {
     }
 }
 
-if ($Device -eq 'Helios') {
+if ($Device -in 'Helios','Atlas') {
+    $recoveryDoc = "devices/$($Device.ToLowerInvariant())/recovery.md"
     if ($DesktopOnly) {
-        if (!$inspect) { Write-Host 'Open a new terminal. See devices/helios/recovery.md for desktop startup.' }
+        if (!$inspect) { Write-Host "Open a new terminal. See $recoveryDoc for desktop startup." }
         return
     }
     if (!$Minimal) {
@@ -217,20 +226,22 @@ if ($Device -eq 'Helios') {
             Write-Host '[missing from PATH] npm'
         }
 
-        if (Get-Command cargo -ErrorAction SilentlyContinue) {
-            foreach ($crate in $profileData.cargoTools) {
-                if ($inspect) { Write-Host "[selected cargo] $crate" }
-                else {
-                    $installed = cargo install --list 2>$null | Select-String -Pattern ("^" + [regex]::Escape($crate) + " ")
-                    if ($installed) { Write-Host "[ok] cargo $crate" }
+        if ($profileData.PSObject.Properties['cargoTools'] -and $profileData.cargoTools.Count -gt 0) {
+            if (Get-Command cargo -ErrorAction SilentlyContinue) {
+                foreach ($crate in $profileData.cargoTools) {
+                    if ($inspect) { Write-Host "[selected cargo] $crate" }
                     else {
-                        cargo install $crate
-                        if ($LASTEXITCODE -ne 0) { throw "cargo install failed for $crate." }
+                        $installed = cargo install --list 2>$null | Select-String -Pattern ("^" + [regex]::Escape($crate) + " ")
+                        if ($installed) { Write-Host "[ok] cargo $crate" }
+                        else {
+                            cargo install $crate
+                            if ($LASTEXITCODE -ne 0) { throw "cargo install failed for $crate." }
+                        }
                     }
                 }
+            } elseif ($inspect) {
+                Write-Host '[missing from PATH] cargo'
             }
-        } elseif ($inspect) {
-            Write-Host '[missing from PATH] cargo'
         }
 
         if (Get-Command code -ErrorAction SilentlyContinue) {
@@ -249,10 +260,15 @@ if ($Device -eq 'Helios') {
     }
 
     if ($models) {
-        if (!$inspect -and $dataFree -lt 15) { throw 'Free at least 15 GiB on the data drive before installing Helios models.' }
-        & "$PSScriptRoot\provisioning\helios-models.ps1" -ModelRoot $ModelRoot -RepoRoot $PSScriptRoot -Audit:$inspect
+        if ($Device -eq 'Helios') {
+            if (!$inspect -and $dataFree -lt 15) { throw 'Free at least 15 GiB on the data drive before installing Helios models.' }
+            & "$PSScriptRoot\provisioning\helios-models.ps1" -ModelRoot $ModelRoot -RepoRoot $PSScriptRoot -Audit:$inspect
+        } else {
+            if (!$inspect -and $dataFree -lt 6) { throw 'Free at least 6 GiB on the data drive before installing Atlas models.' }
+            & "$PSScriptRoot\provisioning\atlas-models.ps1" -ModelRoot $ModelRoot -RepoRoot $PSScriptRoot -Audit:$inspect
+        }
     }
-    if ($android -or $flutter) {
+    if ($Device -eq 'Helios' -and ($android -or $flutter)) {
         & "$PSScriptRoot\provisioning\helios-android.ps1" `
             -SdkRoot (Join-Path $DataRoot 'dev\Android\Sdk') `
             -FlutterRoot (Join-Path $DataRoot 'dev\flutter') `
@@ -261,7 +277,7 @@ if ($Device -eq 'Helios') {
     if ($skills) {
         & "$PSScriptRoot\provisioning\skills.ps1" -Audit:$inspect
     }
-    if (!$inspect) { Write-Host 'Open a new terminal. See devices/helios/recovery.md for desktop startup and sign-in.' }
+    if (!$inspect) { Write-Host "Open a new terminal. See $recoveryDoc for desktop startup and sign-in." }
     return
 }
 

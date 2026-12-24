@@ -1,0 +1,39 @@
+{
+  "reserveGiB": 20,
+  "dataReserveGiB": 80,
+  "defaultDataDrive": "D",
+  "minimal": [
+    "Git.Git",
+    "GitHub.cli",
+    "Microsoft.WindowsTerminal"
+  ],
+  "windows": [
+    "Microsoft.VisualStudioCode",
+    "AntibodySoftware.WizTree",
+    "OpenJS.NodeJS.LTS",
+    "Python.PythonInstallManager",
+    "astral-sh.uv",
+    "Anomaly.OpenCode.Desktop",
+    "voidtools.Everything"
+  ],
+  "desktop": [
+    "LGUG2Z.komorebi",
+    "LGUG2Z.whkd",
+    "AmN.yasb"
+  ],
+  "utilities": [
+    "Zen-Team.Zen-Browser",
+    "LocalSend.LocalSend",
+    "Gyan.FFmpeg"
+  ],
+  "npmGlobal": [
+    "@opencode/cli@2.5.1"
+  ],
+  "vscodeExtensions": [
+    "ms-python.debugpy",
+    "ms-python.python",
+    "ms-python.vscode-pylance",
+    "ms-python.vscode-python-envs",
+    "pkief.material-icon-theme"
+  ]
+}

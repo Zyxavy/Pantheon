@@ -6,7 +6,7 @@ I use T3 Code on three computers and connect them with T3 Connect. This reposito
 
 | Device | Hardware | Local assistants |
 | --- | --- | --- |
-| [Atlas](devices/atlas/README.md) | 16 GB RAM, Intel Core i5-2500K, GT 710 | None selected |
+| [Atlas](devices/atlas/README.md) | 16 GB DDR3 RAM, Intel Core i5-2500K, GT 710 | Maia (Qwen3.5 2B), Hyas (LFM3 1.7B), Calypso (RAG), and Aegle (OCR) |
 | [Helios](devices/helios/README.md) | 24 GB RAM, Intel Core i5-13500HX, RTX 4050 Laptop GPU with 6 GB VRAM | [Circe](projects/circe/README.md) with Qwen3.5 4B and [Phaethon](projects/phaethon/README.md) with Qwen3.5 9B |
 | [Hermes](devices/hermes/README.md) | 32 GB shared RAM, Intel Core Ultra 5 228V, Intel Arc 130V | [Pan](projects/pan/README.md) with Qwen3.5 4B and [Aethalides](projects/pan/README.md#aethalides) with MiniLM |
 
@@ -16,6 +16,8 @@ I use [T3 Code](setup/t3-code.md) to run [OpenCode](tools/opencode.md), [Codex](
 
 ## What you can try
 
+- **Atlas local specialists.** Follow the [Atlas setup guide](setup/atlas.md) to run Maia, Hyas, Calypso, and Aegle on Windows CPU with `llama.cpp` and ONNX Runtime. See the [Atlas benchmarks](benchmarks/atlas.md) for Sandy Bridge throughput and specialist latency.
+- **Atlas Windows recovery.** Use [bootstrap.ps1](bootstrap.ps1) with `-Device Atlas` and the [Atlas recovery guide](devices/atlas/recovery.md) to restore native Windows tools, shared desktop configurations, and CPU-only local specialists.
 - **Helios local models.** Follow the [Helios setup guide](setup/helios.md) to run Circe and Phaethon on Windows with llama.cpp and OpenCode. See the [Helios benchmarks](benchmarks/README.md#helios-comparison) for generation speed and offline tasks.
 - **Hermes local assistant.** Use the [Pan controller](projects/pan/README.md) to manage a Windows llama.cpp server from Debian WSL. On battery, Pan generated about 25 tokens per second on the Intel Arc 130V. See the [Hermes benchmarks](benchmarks/pan.md) for latency, memory, NPU ranking, and tool reliability.
 - **Hermes Windows recovery.** Use [bootstrap.ps1](bootstrap.ps1) and the [Hermes recovery guide](devices/hermes/recovery.md) to restore WSL 2, Debian, desktop tools, and optional SDKs.
