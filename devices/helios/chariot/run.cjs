@@ -11,7 +11,7 @@ const root = path.dirname(__dirname)
 const suites = path.join(__dirname, 'suites')
 const runs = path.join(__dirname, 'runs')
 const control = path.join(root, 'bin', 'control.ps1')
-const help = 'chariot skill | status [--compact] | research TERM | research --index | research --semantic QUESTION [--json] | research --keywords TERMS [--json] | research --stop-embed | find TERM [DIR] | screen PROMPT [IMAGE] | voice FILE [--accurate] | voice --record [SEC] [--accurate] | ocr FILE [--pages START[-END]] | review [staged|working|branch] | logcat [--file LOG] [--filter TAG] | diagnose FILE | init | list | new [project:]NAME | run NAME [--no-ai] | show [ID] | explain ID'
+const help = 'chariot skill | status [--compact] | research TERM | research --index | research --semantic QUESTION [--json] | research --keywords TERMS [--json] | research --stop-embed | find TERM [DIR] | screen PROMPT [IMAGE] | voice FILE [--accurate] | voice --record [SEC] [--accurate] | ocr FILE [--pages START[-END]] | review [staged|working|branch] | logcat [--file LOG] [--filter TAG] [--no-ai] | diagnose FILE | init | list | new [project:]NAME | run NAME [--no-ai] | show [ID] | explain ID'
 
 const validName = /^[a-z][a-z0-9_-]{0,47}$/
 
@@ -439,10 +439,12 @@ function filterLogcat(raw, tag) {
 function triageLogcat(args) {
   let file = null
   let tag = null
+  let noAi = false
   for (let i = 0; i < args.length; i++) {
     if (args[i] === '--file' && args[i + 1]) { file = args[++i] }
     else if (args[i] === '--filter' && args[i + 1]) { tag = args[++i] }
-    else throw Error('Use chariot logcat [--file LOG] [--filter TAG].')
+    else if (args[i] === '--no-ai') { noAi = true }
+    else throw Error('Use chariot logcat [--file LOG] [--filter TAG] [--no-ai].')
   }
   let raw
   if (file) {
@@ -462,6 +464,7 @@ function triageLogcat(args) {
   const { totalLines, kept } = filterLogcat(raw, tag)
   console.log(`Logcat filtered: ${kept.length} unique error lines from ${totalLines} lines.`)
   if (!kept.length) return console.log('No matching crash or error lines found.')
+  if (noAi) return console.log(kept.join('\n'))
   if (!ask('phaethon', { logcat: kept.join('\n').slice(0, 4200) })) process.exitCode = 2
 }
 

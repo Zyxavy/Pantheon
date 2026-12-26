@@ -95,6 +95,12 @@ test('CLI supports --help and rejects invalid suite names or path traversal in i
     const statusOn = spawnSync(process.execPath, [isolatedRun, 'status', '--compact'], { encoding: 'utf8', cwd: projectDir })
     assert.equal(statusOn.status, 0)
     assert.equal(statusOn.stdout.trim(), 'AI: circe+embed')
+
+    const logFile = path.join(projectDir, 'sample.log')
+    fs.writeFileSync(logFile, '12-23 14:10:01.200 100 100 E AndroidRuntime: FATAL EXCEPTION: main\n')
+    const logRes = spawnSync(process.execPath, [isolatedRun, 'logcat', '--file', logFile, '--no-ai'], { encoding: 'utf8', cwd: projectDir })
+    assert.equal(logRes.status, 0)
+    assert.match(logRes.stdout, /FATAL EXCEPTION: main/)
   } finally {
     fs.rmSync(tmp, { recursive: true, force: true })
   }

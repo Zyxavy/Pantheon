@@ -47,9 +47,17 @@ test('Relative links across documentation and agent map', () => {
   runCheck(py, ['-I', 'for-agents/_tools/links.py', '.', '--skip', 'logs'])
 })
 
-test('Rust unit tests for chariot-search', () => {
-  const targetDir = path.join(os.tmpdir(), 'pantheon-chariot-search-target')
+test('Rust unit tests for chariot-search, chariot-cli, and pan-status', () => {
+  const searchTarget = path.join(os.tmpdir(), 'pantheon-chariot-search-target')
   runCheck('cargo', ['test', '--locked', '--manifest-path', 'projects/chariot-search/Cargo.toml'], {
-    CARGO_TARGET_DIR: targetDir,
+    CARGO_TARGET_DIR: searchTarget,
+  })
+  const cliTarget = path.join(os.tmpdir(), 'pantheon-chariot-cli-target')
+  runCheck('cargo', ['test', '--manifest-path', 'projects/chariot-cli/Cargo.toml'], {
+    CARGO_TARGET_DIR: cliTarget,
+  })
+  const statusTarget = path.join(os.tmpdir(), 'pantheon-pan-status-target')
+  runCheck('cargo', ['test', '--manifest-path', 'projects/pan-status/Cargo.toml'], {
+    CARGO_TARGET_DIR: statusTarget,
   })
 })

@@ -128,7 +128,7 @@ Chariot includes four additional local commands that run without cloud tokens.
 | `chariot voice FILE [--accurate]` | `whisper-cli.exe` (`ggml-base.en-q5_1.bin` default, `ggml-large-v3-turbo-q5_0.bin` with `--accurate`) | Transcribe audio on CPU (0 MiB VRAM). Use `--record [SEC]` to dictate from the microphone and copy the transcript to the clipboard. |
 | `chariot ocr FILE [--pages START[-END]]` | `llama-mtmd-cli.exe` with `GLM-OCR-Q8_0.gguf` and `mmproj-GLM-OCR-Q8_0.gguf` (plus Poppler `pdftoppm` for PDFs) | Convert a PDF (default pages 1 to 10, max 20 per call) or PNG, JPG, or WebP document page to Markdown locally. Automatically switches to CPU when Circe or Phaethon holds the GPU. |
 | `chariot review [staged\|working\|branch]` | Phaethon (`Qwen3.5-9B-IQ4_XS`) | Run a fast local diff sanity check for bugs, edge cases, debug leftovers, or private strings before cloud review. |
-| `chariot logcat [--file LOG] [--filter TAG]` | ADB + Phaethon (`Qwen3.5-9B-IQ4_XS`) | Filter and deduplicate Android crash or error lines from a connected device or saved log, then request Phaethon's root-cause diagnosis. |
+| `chariot logcat [--file LOG] [--filter TAG] [--no-ai]` | ADB + Phaethon (`Qwen3.5-9B-IQ4_XS`) | Filter and deduplicate Android crash or error lines from a connected device or saved log, then request Phaethon's root-cause diagnosis. Pass `--no-ai` to print filtered lines without starting Phaethon. |
 
 Install optional voice and OCR weights outside this checkout under `$ModelRoot\tools\whisper` (`whisper-cli.exe` from `whisper.cpp` OpenBLAS x64, `ggml-base.en-q5_1.bin`, and `ggml-large-v3-turbo-q5_0.bin`) and `$ModelRoot\tools\ocr` (`GLM-OCR-Q8_0.gguf` and `mmproj-GLM-OCR-Q8_0.gguf`).
 
@@ -145,8 +145,13 @@ Copy-Item "$source\bin\control.ps1","$source\bin\chariot.cmd" "$ModelRoot\bin"
 Copy-Item "$source\chariot\*.cjs","$source\chariot\SKILL.md" $runner
 Copy-Item "$source\chariot\suites\*.test.cjs" "$runner\suites"
 Copy-Item "$runner\SKILL.md" $skill
+$env:CARGO_TARGET_DIR = Join-Path $ModelRoot 'tmp\cli-target'
+cargo build --release --manifest-path projects/chariot-cli/Cargo.toml
+Copy-Item "$env:CARGO_TARGET_DIR\release\chariot-fast.exe" "$runner\chariot-fast.exe"
 chariot run smoke --no-ai
 ```
+
+When `chariot-fast.exe` is present beside `run.cjs`, [chariot.cmd](../devices/helios/bin/chariot.cmd) routes `status`, `find`, `logcat --no-ai`, and `--help` directly to the native Rust binary without starting Node.js. All other commands run through `run.cjs` as before.
 
 The model directory's `bin` folder must be on PATH. Keep private suites in `chariot\suites` and receipts in `chariot\runs` under that directory. On Helios, Codex, Claude and OpenCode share the same skills directory. A running session may need a restart to refresh its catalog.
 

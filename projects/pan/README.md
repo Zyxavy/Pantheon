@@ -65,4 +65,4 @@ ln -s "$PWD/projects/pan/bin/pan" "$HOME/.local/bin/pan"
 | `pan screen PROMPT IMAGE` | Inspect a local PNG, JPG, or WebP screenshot using optional `mmproj-Qwen3.5-4B.gguf` (starts Pan if off). |
 | `pan review [staged\|working\|branch]` | Run a local Git diff sanity check with Pan (starts Pan if off). |
 
-The launcher copies [windows/pan.ps1](windows/pan.ps1) into `%LOCALAPPDATA%\Pan\control` so PowerShell runs it locally. Keep the checkout in place while the symlink is active. If `pan status` reports the server is off, start it before sending OpenCode prompts.
+The launcher copies [windows/pan.ps1](windows/pan.ps1) into `%LOCALAPPDATA%\Pan\control` so PowerShell runs it locally. Keep the checkout in place while the symlink is active. If `pan status` reports the server is off, start it before sending OpenCode prompts. For YASB status bars, build the zero-dependency Windows binary [projects/pan-status](../pan-status/src/main.rs) (`pan-status.exe --compact`) to check `server.json` and the Windows PID directly without starting PowerShell or WSL.

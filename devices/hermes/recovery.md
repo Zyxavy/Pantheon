@@ -67,7 +67,7 @@ Key bindings use `Alt+H/J/K/L` to focus windows, add `Shift` to move them, `Alt+
 The shared desktop templates stay device-neutral across machines. To add Pan controls privately in `%USERPROFILE%\.config\whkdrc` and `%USERPROFILE%\.config\yasb\config.yaml`:
 
 - **`whkdrc` toggle:** add `alt + shift + g : wsl.exe -d Debian -- pan toggle`.
-- **YASB status widget:** poll `powershell.exe -NoProfile -NonInteractive -WindowStyle Hidden -Command "& (Join-Path $env:LOCALAPPDATA 'Pan\control\pan.ps1') status-compact local"` in a `yasb.custom.CustomWidget` (`Pan: on` or `Pan: off`) without waking a sleeping model or spawning WSL every poll, and bind `on_left` to `exec wsl.exe -d Debian -- pan toggle`.
+- **YASB status widget:** poll `%LOCALAPPDATA%\Pan\control\pan-status.exe --compact` (built from [projects/pan-status](../../projects/pan-status/src/main.rs)) or `powershell.exe -NoProfile -NonInteractive -WindowStyle Hidden -Command "& (Join-Path $env:LOCALAPPDATA 'Pan\control\pan.ps1') status-compact local"` in a `yasb.custom.CustomWidget` (`Pan: on` or `Pan: off`) without waking a sleeping model or spawning WSL every poll, and bind `on_left` to `exec wsl.exe -d Debian -- pan toggle`.
 
 ## Debian and storage
 
