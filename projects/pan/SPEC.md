@@ -11,8 +11,8 @@ Pan keeps inference local on Windows while OpenCode runs inside Debian WSL under
 | Model | Qwen3.5 4B Q4_K_M GGUF, 2,740,937,888 bytes |
 | Inference server | Windows llama.cpp b13576 Vulkan on Intel Arc 130V, 16,384 context, Q8 KV caches, Flash Attention on, 1 slot, 600 s idle sleep |
 | Agent host | OpenCode 2.5.1 in a private `~/Pan` project outside this checkout, supervised in T3 Code |
-| Local search MCP | Rust stdio binary `pan-search` exposing `everything_search` via Everything CLI and a `/home`-first Debian walk |
-| Semantic ranking | Optional Aethalides worker running `all-MiniLM-L6-v2` on Intel AI Boost NPU via OpenVINO with compiled-model cache |
+| Local search MCP | Rust stdio binary `pan-search` exposing `everything_search`, `disk_usage`, and `semantic_rank` via Everything CLI, a `/home`-first Debian walk, and Aethalides |
+| Semantic ranking | Optional warm idle-sleeping Aethalides worker running `all-MiniLM-L6-v2` on Intel AI Boost NPU via OpenVINO with compiled-model caches (`180 s` idle exit) |
 | Web search | OpenCode native `websearch` behind `ask` permission; rotating Tavily, Exa, and Firecrawl via `"provider": "random"` |
 | Memory budget | Under 6 GiB extra active host RAM for one request |
 
@@ -225,7 +225,7 @@ Register one stdio MCP server named `pan` for the Pan project in T3 Code using t
 
 Place [ES x64 from voidtools](https://www.voidtools.com/downloads/#cli) at `%LOCALAPPDATA%\Pan\tools\es\es.exe` and keep Everything running in the same signed-in Windows session.
 
-`everything_search` requires `query` and `scope` (`windows`, `wsl`, or `device`) and accepts optional `extension`, `exact`, `limit` from 1 to 20, `include_paths`, and `rank_by`. Validation rejects empty queries, paths, `..`, leading hyphens, and operator characters.
+`everything_search` requires `query` and `scope` (`windows`, `wsl`, or `device`) and accepts optional `extension`, `exact`, `limit` from 1 to 20, `include_paths`, and `rank_by`. Validation rejects empty queries, paths, `..`, leading hyphens, and operator characters. `disk_usage` accepts an absolute WSL or Windows directory path and returns a bounded top-N size breakdown within a 10-second walk. `semantic_rank` ranks 1 to 50 short text snippets against a query on the warm Aethalides NPU worker using a lazily cached 128-token model.
 
 - **Windows (`es.exe`).** Timeout 10 seconds, max 100 candidates inspected, UTF-8 export written to `%LOCALAPPDATA%\Pan\private\` and deleted on completion. Never opens matched files.
 - **Debian (`WalkDir`).** Timeout 9 seconds, same-filesystem root walk skipping `/proc`, `/sys`, `/dev`, `/run`, and symlinks. Walks `/home` first, then `/root`, then remaining root entries so user files are reached before large system trees.
@@ -250,9 +250,9 @@ Aethalides runs `all-MiniLM-L6-v2` on Intel AI Boost via OpenVINO whenever `rank
 )
 ```
 
-The server pipes `(topic, basenames)` for up to 20 candidates over stdin with a 15-second timeout and validates the returned permutation before applying `limit`. Exact searches reject `rank_by`. If the worker is missing, fails, or times out, the server keeps the original order and adds a warning.
+The server runs `aethalides.py --daemon` as a child process over NDJSON stdio pipes with a 20-second request timeout and automatic exit after 180 idle seconds (`AETHALIDES_IDLE_SECS`). Exact searches reject `rank_by`. If the worker is missing, fails, or times out, `everything_search` keeps the original order and adds a warning.
 
-Aethalides caches the compiled NPU model in `%LOCALAPPDATA%\Pan\Aethalides\compiled` (`44.12 MiB` on first build) and falls back to uncached NPU compilation if the cache directory fails. To clear the cache, wait until no worker is running and delete only `compiled`. To remove ranking, delete `%LOCALAPPDATA%\Pan\Aethalides`. Keep Python for Aethalides unless a Rust replacement cuts median end-to-end ranked search latency by at least 10% (at least 0.53 s in [Stage 7.4](../../benchmarks/pan.md#stage-74-search-latency)).
+Aethalides caches the 32-token compiled NPU model in `%LOCALAPPDATA%\Pan\Aethalides\compiled` (`44.12 MiB` on first build) and lazily caches a 128-token model in `compiled_128` for `semantic_rank`, falling back to uncached NPU compilation if a cache directory fails. To clear caches, wait until no worker is running and delete `compiled` and `compiled_128`. To remove ranking, delete `%LOCALAPPDATA%\Pan\Aethalides`. Warm daemon calls take 13.1 ms for 4 names and 25.9 ms for 5 text items ([Stage 7.8](../../benchmarks/pan.md#stage-78-warm-npu-daemon-and-expanded-mcp)), so Aethalides stays in Python.
 
 ### Test the adapter
 

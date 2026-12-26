@@ -11,7 +11,7 @@ Check `t3_environment_links` before delegating to another machine so you only ta
 | --- | --- | --- | --- |
 | **Atlas** | i5-2500K (4C AVX1), 16 GB DDR3, CPU-only, Windows 11 | Sub-second local search, semantic ranking, cross-encoder reranking, CPU OCR, capped disk snapshots, warm short log summaries | `atlas` MCP (`atlas_find`, `atlas_disk`, `atlas_embed`, `atlas_rerank`, `atlas_ocr`); CLI `maia`/`hyas` (`127.0.0.1:18089`, mutually exclusive), `hyas summarize` |
 | **Helios** | i5-13500HX, 24 GB RAM, RTX 4050 (6 GB VRAM), Windows 11 | Heavy local builds, Android/Flutter SDKs, automated test suites, GPU UI screenshot checks, local 9B failure diagnosis and diff review | `chariot` (`list`, `run`, `research`, `screen`, `diagnose`, `review`, `ocr`, `voice`), `circe`, `phaethon` |
-| **Hermes** | Core Ultra 5 228V, 32 GB RAM, Arc 130V + Intel NPU, Debian WSL 2 | Linux/Debian builds and tests, portable battery dev, Windows + WSL filename search with NPU semantic ranking | `pan` (`on`, `off`, `status`, `toggle`), `pan-search` MCP (`everything_search`), Aethalides NPU ranker |
+| **Hermes** | Core Ultra 5 228V, 32 GB RAM, Arc 130V + Intel NPU, Debian WSL 2 | Linux/Debian builds and tests, portable battery dev, Windows + WSL filename search, disk usage snapshots, and NPU semantic ranking | `pan` (`on`, `off`, `status`, `toggle`, `review`, `screen`), `pan-search` MCP (`everything_search`, `disk_usage`, `semantic_rank`), warm Aethalides NPU worker |
 
 ## Routing rules
 

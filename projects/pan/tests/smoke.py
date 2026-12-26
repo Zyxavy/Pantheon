@@ -16,8 +16,10 @@ async def main():
     async with stdio_client(params) as pipes, ClientSession(*pipes) as client:
         await client.initialize()
         tools = (await client.list_tools()).tools
-        assert [t.name for t in tools] == ["everything_search"]
-        assert {"query", "scope"} <= set(tools[0].inputSchema["required"])
+        tool_names = {t.name for t in tools}
+        assert tool_names == {"everything_search", "disk_usage", "semantic_rank"}, tool_names
+        es_tool = next(t for t in tools if t.name == "everything_search")
+        assert {"query", "scope"} <= set(es_tool.inputSchema["required"])
 
         async def lookup(query, **options):
             start = time.monotonic()
@@ -47,11 +49,17 @@ async def main():
         assert all(warning in limited["display"] for warning in limited["warnings"])
         with tempfile.TemporaryDirectory(dir=Path.home()) as folder:
             fixture = Path(folder) / "pan-outside.txt"
-            fixture.touch()
+            fixture.write_bytes(b"x" * 2048)
             result = await lookup(fixture.name, scope="device", exact=True, include_paths=True)
             assert str(fixture) in result["paths"]
             assert any(p.endswith("\\pan-outside.txt") for p in result["paths"])
             assert (await lookup(fixture.name, scope="wsl", exact=True, include_paths=True))["paths"] == [str(fixture)]
+
+            du = await client.call_tool("disk_usage", {"path": folder, "limit": 5})
+            assert not du.isError, du.content[0].text
+            du_data = du.structuredContent
+            assert du_data["total_bytes"] == 2048
+            assert du_data["entries"][0]["name"] == "pan-outside.txt"
         if "--rank" in sys.argv:
             with tempfile.TemporaryDirectory(dir=Path.home()) as folder:
                 for name in ["cooking dinner", "car repair", "beach holiday"]:
@@ -60,6 +68,19 @@ async def main():
                     data = await lookup("panrankfixture", scope="wsl", rank_by=topic, limit=1)
                     assert data["truncated"] and "unavailable" not in data["display"]
                     assert data["paths"] == [f"panrankfixture {expected}.txt"]
+            sr = await client.call_tool("semantic_rank", {
+                "query": "Linux battery tuning and idle sleep",
+                "items": [
+                    "Tomato pasta recipe with fresh basil",
+                    "Idle sleep frees 4.3 GiB RAM after 600 seconds on battery",
+                    "Quarterly travel expense reimbursement form",
+                ],
+                "limit": 2,
+            })
+            assert not sr.isError, sr.content[0].text
+            sr_data = sr.structuredContent
+            assert sr_data["results"][0]["index"] == 1
+            print("semantic_rank", sr_data["worker_ms"], "ms", flush=True)
         print("All checks passed.")
 
 

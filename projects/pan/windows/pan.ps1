@@ -1,5 +1,5 @@
 param(
-    [Parameter(Mandatory)][ValidateSet('on','off','toggle','status')][string]$Action,
+    [Parameter(Mandatory)][ValidateSet('on','off','toggle','status','status-compact')][string]$Action,
     [Parameter(Mandatory)][string]$Gateway
 )
 $ErrorActionPreference = 'Stop'
@@ -34,6 +34,10 @@ function Invoke-Pan {
     if ($Action -eq 'status') {
         if ($owned) { "Pan is on (PID $($owned.Process.Id), $($owned.Address):$port)." }
         else { 'Pan is off.' }
+        return
+    }
+    if ($Action -eq 'status-compact') {
+        if ($owned) { 'Pan: on' } else { 'Pan: off' }
         return
     }
     if ($Action -eq 'off' -or ($Action -eq 'toggle' -and $owned)) {

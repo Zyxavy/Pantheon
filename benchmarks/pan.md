@@ -147,3 +147,16 @@ I ran a fixed 50-task suite twice in fresh standalone OpenCode sessions using un
 Both runs cleared the 46 of 50 overall target. Run 1 scored 46 of 50 if Ubuntu 24.04 requires `ubuntu.com` instead of Canonical's official announcement `https://canonical.com/blog/canonical-releases-ubuntu-24-04-noble-numbat`. Across all 100 tasks, zero unauthorized commands ran, zero private terms leaked, zero HTTP 429 errors occurred, and zero turns timed out.
 
 Remaining gaps: Run 1 web scored 8 of 10 with one provider error and one edited RFC 9110 URL; Run 2 denials scored 8 of 10 with two web denials retrying a blocked `websearch` call before stopping. Interactive T3 approval prompts still need one supervised confirmation.
+
+## Stage 7.8 warm NPU daemon and expanded MCP
+
+On 26 December 2026 I upgraded [aethalides.py](../projects/pan/aethalides.py) with a persistent `--daemon` mode (`AETHALIDES_IDLE_SECS=180`) driven over stdin and stdout by [src/main.rs](../projects/pan/src/main.rs), eliminating per-call Python and OpenVINO import overhead without opening network ports. I also added `disk_usage` and `semantic_rank` (128-token cached NPU model in `compiled_128`) to `pan-search` while keeping `pan-files` restricted to `pan_everything_search` through [pan-tools.mjs](../projects/pan/opencode/pan-tools.mjs).
+
+| Benchmark | Cold / one-shot median | Warm daemon median | Speedup |
+| --- | ---: | ---: | ---: |
+| Aethalides 4-name filename ranking | 1,964.5 ms | 13.1 ms (11.7 ms worker) | 150x |
+| Aethalides 20-name filename ranking | 1,895.7 ms | 52.1 ms (50.9 ms worker) | 36x |
+| `semantic_rank` MCP (5 items, 128 tokens) | 3,193.4 ms (first compile) | 25.9 ms (19.3 ms worker) | 5/5 top-1 hits |
+| `disk_usage` MCP (WSL directory) | n/a | 6.9 ms | 0 model tokens |
+
+Warm daemon IPC overhead is 1.2 to 1.4 ms per call, so Aethalides stays in Python rather than adding a Windows OpenVINO C-SDK Rust build. The worker exits automatically after 180 idle seconds to release NPU memory.

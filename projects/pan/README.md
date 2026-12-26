@@ -25,9 +25,9 @@ Keep the [OpenCode profile](SPEC.md#3-add-pan-to-t3-through-opencode) in a priva
 
 For reliable public web search without TinyFish HTTP 429 rate limits, connect Tavily, Exa, and Firecrawl via `opencode auth login` and set `"websearch": {"provider": "random"}` in the private `~/Pan/opencode.json`.
 
-## Filename search
+## Filename search and local MCP tools
 
-The [Rust MCP server](src/main.rs) exposes one tool, `everything_search` (registered as `pan_everything_search` in OpenCode). Every call requires `scope`:
+The [Rust MCP server](src/main.rs) exposes three tools: `everything_search` (registered as `pan_everything_search` in OpenCode), `disk_usage`, and `semantic_rank`. [pan-tools.mjs](opencode/pan-tools.mjs) keeps `pan-files` restricted to `pan_everything_search` so the 4B profile stays inside 16K context, while cloud agents can call `disk_usage` for bounded folder size breakdowns and `semantic_rank` for local NPU text ranking. Every `everything_search` call requires `scope`:
 
 | Scope | Search target |
 | --- | --- |
@@ -41,7 +41,7 @@ Results return basenames by default, preserve duplicate names, and append covera
 
 Aethalides ranks partial filename matches by meaning on the Intel AI Boost NPU using `sentence-transformers/all-MiniLM-L6-v2` and OpenVINO. Pan invokes [aethalides.py](aethalides.py) on demand through `pan_everything_search` whenever `rank_by` accompanies multiple matches. There is no separate chat agent and no background index.
 
-In the [Stage 6.5 test](../../benchmarks/pan.md#stage-65-on-the-npu), continuous NPU embedding slowed Pan by 21%, so Aethalides runs only per ranked request and exits afterward. With OpenVINO compiled-model caching enabled (`44.12 MiB` on disk), median ranked search time dropped 22% to 5.25 seconds in [Stage 7.4](../../benchmarks/pan.md#stage-74-search-latency), and Aethalides ranked 40 of 40 unseen queries correctly across all Stage 7.7 runs. The Windows environment uses about 409 MiB plus the cache. See [optional NPU ranking](SPEC.md#optional-npu-ranking) to install or remove it.
+In the [Stage 6.5 test](../../benchmarks/pan.md#stage-65-on-the-npu), continuous NPU embedding slowed Pan by 21%, so Aethalides runs only on demand and exits after 180 idle seconds. In [Stage 7.8](../../benchmarks/pan.md#stage-78-warm-npu-daemon-and-expanded-mcp), keeping the NPU worker warm over stdio between bursts cut 4-name ranking from 1,964.5 ms to 13.1 ms (11.7 ms inside the worker), cut 20-name ranking from 1,895.7 ms to 52.1 ms, and ran 128-token `semantic_rank` queries in 25.9 ms median. The Windows environment uses about 409 MiB plus the compiled caches. See [optional NPU ranking](SPEC.md#optional-npu-ranking) to install or remove it.
 
 Example prompt in `pan-files`: "Search Windows for filenames containing report. Rank by meaning for vehicle maintenance. Return the top three."
 
