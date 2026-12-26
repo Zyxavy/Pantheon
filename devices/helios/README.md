@@ -28,4 +28,4 @@ Circe uses the same 4B model as [Pan on Hermes](../../projects/pan/SPEC.md). I c
 
 ## Inline autocomplete
 
-Autocomplete stayed off during testing so keystroke completions would not compete for graphics memory or interrupt an active assistant. I plan to test [llama.vscode](https://github.com/ggml-org/llama.vscode) separately with Qwen2.5-Coder 1.5B.
+Inline autocomplete stays off on Helios so keystroke completions do not compete for graphics memory or interrupt Circe and Phaethon.

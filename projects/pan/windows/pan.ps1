@@ -68,6 +68,10 @@ function Invoke-Pan {
         '--port', $port, '--api-key-file', ('"{0}"' -f $keyFile), '--gpu-layers all',
         '--ctx-size 16384 --parallel 1 --jinja --reasoning off --flash-attn on -ctk q8_0 -ctv q8_0',
         '--cache-prompt --cache-ram 512 --sleep-idle-seconds 600', '--log-file', ('"{0}"' -f $log))
+    $mmproj = Join-Path $root 'models\mmproj-Qwen3.5-4B.gguf'
+    if (Test-Path -LiteralPath $mmproj -PathType Leaf) {
+        $options += @('--mmproj', ('"{0}"' -f $mmproj))
+    }
     # Launch independently of WSL's inherited console handles so the command can return.
     $startup = New-CimInstance -ClassName Win32_ProcessStartup -ClientOnly -Property @{ShowWindow=[uint16]0}
     $created = Invoke-CimMethod -ClassName Win32_Process -MethodName Create -Arguments @{

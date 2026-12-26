@@ -27,7 +27,7 @@ Run the Windows commands in PowerShell as your regular user. Keep runtimes, weig
 | Location | Contents |
 | --- | --- |
 | `%LOCALAPPDATA%\Pan\runtime\b13576\` | Extracted Windows Vulkan llama.cpp release and DLLs |
-| `%LOCALAPPDATA%\Pan\models\` | `Qwen3.5-4B-Q4_K_M.gguf` only |
+| `%LOCALAPPDATA%\Pan\models\` | `Qwen3.5-4B-Q4_K_M.gguf` and optional `mmproj-Qwen3.5-4B.gguf` (vision) |
 | `%LOCALAPPDATA%\Pan\tools\es\` | Portable `es.exe` Everything CLI |
 | `%LOCALAPPDATA%\Pan\Aethalides\` | Optional NPU worker, Python 3.13 venv, MiniLM OpenVINO files, and `compiled\` cache |
 | `%LOCALAPPDATA%\Pan\private\` | Per-user `api.key`, `server.json`, `server.log`, and temporary ES exports |
@@ -60,6 +60,8 @@ $zip = "$root\runtime\llama-b13576-bin-win-vulkan-x64.zip"
 $model = "$root\models\Qwen3.5-4B-Q4_K_M.gguf"
 Get-PanArtifact 'https://github.com/ggml-org/llama.cpp/releases/download/b13576/llama-b13576-bin-win-vulkan-x64.zip' $zip 'dd7d9f79e95f381935601a0ceb2044115ebbb73f09ff2d9d7b4ddefacf764472'
 Get-PanArtifact 'https://huggingface.co/unsloth/Qwen3.5-4B-GGUF/resolve/e87f176479d0855a907a41277aca2f8ee7a09523/Qwen3.5-4B-Q4_K_M.gguf' $model '00fe7986ff5f6b463e62455821146049db6f9313603938a70800d1fb69ef11a4'
+# Optional (676 MB): skip on Hermes when offloading screenshot checks to Helios via T3 Connect.
+# Get-PanArtifact 'https://huggingface.co/unsloth/Qwen3.5-4B-GGUF/resolve/main/mmproj-BF16.gguf' "$root\models\mmproj-Qwen3.5-4B.gguf" '302b92d565080b9cc0281186979ae75a7429ec23d14f6f7607a035539b21f3a6'
 if (-not (Test-Path "$root\runtime\b13576")) {
     Expand-Archive -LiteralPath $zip -DestinationPath "$root\runtime\b13576"
 }
@@ -261,6 +263,12 @@ export UV_PROJECT_ENVIRONMENT="$HOME/.local/share/pan/venv"
 uv sync --locked
 "$UV_PROJECT_ENVIRONMENT/bin/python" -B tests/smoke.py "$HOME/.local/share/pan/bin/pan-search" --rank
 ```
+
+### Local vision, diff review, and semantic code search
+
+- **Screenshot inspection (`pan screen`).** When optional `%LOCALAPPDATA%\Pan\models\mmproj-Qwen3.5-4B.gguf` exists, [windows/pan.ps1](windows/pan.ps1) passes `--mmproj` to `llama-server.exe` automatically. Run `pan screen "Any error dialog?" screenshot.png` from WSL to inspect local PNG, JPG, or WebP images without uploading them. Leave `mmproj-Qwen3.5-4B.gguf` uninstalled when offloading screenshots to Helios over T3 Connect.
+- **Diff sanity check (`pan review`).** Run `pan review [staged|working|branch]` inside a Git repository to print `git diff --stat` and run a bounded local review through Pan.
+- **Semantic code search (`chariot-search`).** [Chariot Search](../chariot-search/src/main.rs) supports `CHARIOT_MODEL_ROOT` and falls back to Pan's `models/Qwen3-Embedding-0.6B-Q8_0.gguf`, `private/api.key`, and `runtime/b13576` layout. Leave this uninstalled on Hermes when offloading semantic code search to Helios over T3 Connect.
 
 ### Project work in Build
 

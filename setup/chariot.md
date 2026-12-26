@@ -9,6 +9,7 @@ Chariot runs a named suite and saves a receipt before any model sees the results
 | File and documentation research | Circe | `chariot research "billing"`, `chariot find "SPEC"`, or `chariot screen "Any error dialog?"` |
 | Automated test execution | Chariot scripts | `chariot run smoke` |
 | Log interpretation and troubleshooting | Phaethon | `chariot diagnose "build.log"` |
+| Status check | Local scripts | `chariot status` or `chariot status --compact` (checks Circe, Phaethon, and embed server without waking models) |
 | Large independent investigations | OpenCode, optional | Ask the parent agent to delegate a bounded investigation with a short evidence report. |
 
 The [shared skill](../devices/helios/chariot/SKILL.md) contains these four roles. In a fresh Codex session use `$chariot`. Other providers can load the skill by name or run `chariot skill` to read it. The command also works without skill discovery. Agents need access to the Windows environment where the commands are installed.
@@ -67,7 +68,7 @@ test('order service tests', () => {
 })
 ```
 
-Run `chariot run project:unit --no-ai` and check the receipt. This adapter counts the whole command as one check. Use the underlying runner for individual test counts. Keep credentials and device details out of assertions.
+Run `chariot run project:unit --no-ai` and check the receipt. Pantheon includes [`.agents/chariot/suites/unit.test.cjs`](../.agents/chariot/suites/unit.test.cjs) to run its Node, PowerShell, link, and `chariot-search` Rust tests in one pass. This adapter counts the whole command as one check. Use the underlying runner for individual test counts. Keep credentials and device details out of assertions.
 
 For a private machine-wide suite, use `chariot new orders` and `chariot run orders`. Global suites run in the Chariot installation directory.
 
@@ -95,7 +96,7 @@ The first ranked search builds the index if you skip `--index`. Use `--index` to
 
 The Rust program ranks whole files by combining BM25 over paths and full file text with CPU embeddings of each file's path and up to 16 declarations or Markdown headings. Reciprocal rank fusion selects up to eight files, then splits files over 120 lines into 50-to-100-line structural chunks at function, type, or heading boundaries and returns the best-matching `path:start-end (Lline)` span per file. Add `--json` for structured agent output. Check the implementation before citing a result.
 
-The tool starts a detached local CPU embedding server on loopback port `18090` protected by `$ModelRoot\state\secret` with `--sleep-idle-seconds 600`. Warm queries reuse that server without reloading weights or touching GPU VRAM. Run `chariot research --stop-embed` to stop it manually. It sends no queries to cloud providers and stores paths, token counts, and embeddings under `$ModelRoot\chariot\index`. Treat that directory as private and remove a project's cache when you retire the project.
+The tool starts a detached local CPU embedding server on loopback port `18090` protected by `$ModelRoot\state\secret` with `--sleep-idle-seconds 600`. Warm queries reuse that server without reloading weights or touching GPU VRAM. Run `chariot research --stop-embed` to stop it manually. It sends no queries to cloud providers and stores paths, token counts, and embeddings under `$ModelRoot\chariot\index`. Set `CHARIOT_MODEL_ROOT` when running `chariot-search` outside `$ModelRoot\chariot` (for example against `%LOCALAPPDATA%\Pan`, where it also checks `models\Qwen3-Embedding-0.6B-Q8_0.gguf`, `private\api.key`, and `runtime\b13576`). Treat the index directory as private and remove a project's cache when you retire the project.
 
 ### Install ranked search
 

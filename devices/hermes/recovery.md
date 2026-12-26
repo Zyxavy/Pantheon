@@ -62,6 +62,13 @@ yasbc start
 
 Key bindings use `Alt+H/J/K/L` to focus windows, add `Shift` to move them, `Alt+1/2/3` to switch workspaces, add `Shift` to send a window, `Alt+T` to toggle floating, `Alt+Shift+F` for monocle mode, and `Alt+P` to pause tiling.
 
+### Optional Pan hotkey and status widget
+
+The shared desktop templates stay device-neutral across machines. To add Pan controls privately in `%USERPROFILE%\.config\whkdrc` and `%USERPROFILE%\.config\yasb\config.yaml`:
+
+- **`whkdrc` toggle:** add `alt + shift + g : wsl.exe -d Debian -- pan toggle`.
+- **YASB status widget:** poll `wsl.exe -d Debian -- pan status --compact` in a `yasb.custom.CustomWidget` (`Pan: on` / `Pan: off`) without waking a sleeping model.
+
 ## Debian and storage
 
 The [WSL template](wslconfig) caps memory at 16 GB, sets 4 GB of swap, enables NAT networking, and leaves all logical processors available across all WSL 2 distributions. Existing `.wslconfig` settings win. Check `wsl --list --verbose` for Debian version 2, and save work before running `wsl --shutdown` to apply changes. Pan requires NAT and Windows PATH interop.

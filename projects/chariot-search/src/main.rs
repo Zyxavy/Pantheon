@@ -5,13 +5,64 @@ use std::{
     collections::{HashMap, HashSet},
     env, fs,
     net::{Ipv4Addr, SocketAddr},
-    path::Path,
+    path::{Path, PathBuf},
     process::{Command, Stdio},
     time::Duration,
 };
 
 const MODEL: &str = "Qwen3-Embedding-0.6B-Q8_0.gguf";
 const EMBED_PORT: u16 = 18090;
+#[cfg(windows)]
+const SERVER_BIN: &str = "llama-server.exe";
+#[cfg(not(windows))]
+const SERVER_BIN: &str = "llama-server";
+
+fn resolve_model_root(exe: &Path) -> Result<PathBuf> {
+    if let Ok(override_root) = env::var("CHARIOT_MODEL_ROOT") {
+        let trimmed = override_root.trim();
+        if !trimmed.is_empty() {
+            return Ok(PathBuf::from(trimmed));
+        }
+    }
+    exe.parent()
+        .and_then(Path::parent)
+        .map(Path::to_path_buf)
+        .context("Install under the model directory or set CHARIOT_MODEL_ROOT")
+}
+
+fn resolve_key_path(root: &Path) -> PathBuf {
+    let primary = root.join("state/secret");
+    if primary.is_file() {
+        return primary;
+    }
+    let pan_key = root.join("private/api.key");
+    if pan_key.is_file() {
+        return pan_key;
+    }
+    primary
+}
+
+fn resolve_model_path(root: &Path) -> PathBuf {
+    let primary = root.join(MODEL);
+    if primary.is_file() {
+        return primary;
+    }
+    let pan_model = root.join("models").join(MODEL);
+    if pan_model.is_file() {
+        return pan_model;
+    }
+    primary
+}
+
+fn resolve_runtime_dir(root: &Path) -> PathBuf {
+    for rel in ["chariot/cpu", "runtime", "runtime/b13576"] {
+        let dir = root.join(rel);
+        if dir.join(SERVER_BIN).is_file() {
+            return dir;
+        }
+    }
+    root.join("runtime")
+}
 
 fn hash(s: &str) -> String {
     format!("{:x}", Sha256::digest(s))
@@ -31,7 +82,7 @@ struct EmbedClient {
 
 impl EmbedClient {
     fn connect_or_start(root: &Path) -> Result<Self> {
-        let key_path = root.join("state/secret");
+        let key_path = resolve_key_path(root);
         let key = fs::read_to_string(&key_path)
             .with_context(|| format!("Missing server key at {}", key_path.display()))?
             .trim()
@@ -47,19 +98,14 @@ impl EmbedClient {
             return Ok(Self { base, key, agent });
         }
 
-        let cpu = root.join("chariot/cpu");
-        let runtime = if cpu.join("llama-server.exe").is_file() {
-            cpu
-        } else {
-            root.join("runtime")
-        };
-        let server_exe = runtime.join("llama-server.exe");
+        let runtime = resolve_runtime_dir(root);
+        let server_exe = runtime.join(SERVER_BIN);
         ensure!(
             server_exe.is_file(),
-            "Missing llama-server.exe under {}",
+            "Missing {SERVER_BIN} under {}",
             runtime.display()
         );
-        let model_path = root.join(MODEL);
+        let model_path = resolve_model_path(root);
         ensure!(
             model_path.is_file(),
             "Missing embedding model {}",
@@ -69,8 +115,10 @@ impl EmbedClient {
         let pid = Self::spawn_detached(&server_exe, &runtime, &model_path, &key_path)?;
         for _ in 0..300 {
             if Self::is_healthy(&agent, addr, &base) {
-                let state_path = root.join("state/chariot-embed.json");
-                let tmp = root.join(format!("state/chariot-embed.{}.tmp", std::process::id()));
+                let state_dir = root.join("state");
+                let _ = fs::create_dir_all(&state_dir);
+                let state_path = state_dir.join("chariot-embed.json");
+                let tmp = state_dir.join(format!("chariot-embed.{}.tmp", std::process::id()));
                 let _ = fs::write(
                     &tmp,
                     serde_json::to_string_pretty(&EmbedState {
@@ -640,12 +688,9 @@ fn main() -> Result<()> {
         "Unknown option"
     );
     let exe = env::current_exe()?;
-    let root = exe
-        .parent()
-        .and_then(Path::parent)
-        .context("Install under the model directory")?;
+    let root = resolve_model_root(&exe)?;
     if mode == "--stop-embed" {
-        return EmbedClient::stop(root);
+        return EmbedClient::stop(&root);
     }
 
     let q = args.next().unwrap_or_default();
@@ -656,7 +701,7 @@ fn main() -> Result<()> {
     );
 
     if mode == "--semantic" {
-        let _ = EmbedClient::connect_or_start(root)?;
+        let _ = EmbedClient::connect_or_start(&root)?;
     }
     let (docs, query) = std::thread::scope(|scope| -> Result<_> {
         let worker = (mode == "--semantic").then(|| {
@@ -664,11 +709,11 @@ fn main() -> Result<()> {
                 let input = format!(
                     "Instruct: Retrieve source code or documentation that answers this question\nQuery: {q}"
                 );
-                let client = EmbedClient::connect_or_start(root)?;
+                let client = EmbedClient::connect_or_start(&root)?;
                 Ok(client.embed(&[input])?.remove(0))
             })
         });
-        let docs = index(root, mode == "--index")?;
+        let docs = index(&root, mode == "--index")?;
         let query = match worker {
             Some(handle) => Some(
                 handle
@@ -788,5 +833,23 @@ mod tests {
         assert!(s > 100 && e < lines.len());
         assert!(line >= s && line <= e);
         assert!(excerpt.contains("retry_upload_queue"));
+    }
+
+    #[test]
+    fn resolves_pan_fallback_paths() {
+        let tmp = env::temp_dir().join(format!("chariot-search-test-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&tmp);
+        fs::create_dir_all(tmp.join("private")).unwrap();
+        fs::create_dir_all(tmp.join("models")).unwrap();
+        fs::create_dir_all(tmp.join("runtime/b13576")).unwrap();
+        fs::write(tmp.join("private/api.key"), "secret").unwrap();
+        fs::write(tmp.join("models").join(MODEL), "stub").unwrap();
+        fs::write(tmp.join("runtime/b13576").join(SERVER_BIN), "stub").unwrap();
+
+        assert_eq!(resolve_key_path(&tmp), tmp.join("private/api.key"));
+        assert_eq!(resolve_model_path(&tmp), tmp.join("models").join(MODEL));
+        assert_eq!(resolve_runtime_dir(&tmp), tmp.join("runtime/b13576"));
+
+        let _ = fs::remove_dir_all(&tmp);
     }
 }

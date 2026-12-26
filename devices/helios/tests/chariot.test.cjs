@@ -85,6 +85,16 @@ test('CLI supports --help and rejects invalid suite names or path traversal in i
 
     const badOcr = spawnSync(process.execPath, [isolatedRun, 'ocr', 'missing.xyz'], { encoding: 'utf8', cwd: projectDir })
     assert.equal(badOcr.status, 2)
+
+    const statusOff = spawnSync(process.execPath, [isolatedRun, 'status', '--compact'], { encoding: 'utf8', cwd: projectDir })
+    assert.equal(statusOff.status, 0)
+    assert.equal(statusOff.stdout.trim(), 'AI: off')
+
+    fs.writeFileSync(path.join(modelDir, 'state', 'circe-process.json'), JSON.stringify({ id: process.pid }))
+    fs.writeFileSync(path.join(modelDir, 'state', 'chariot-embed.json'), JSON.stringify({ pid: process.pid, port: 18090 }))
+    const statusOn = spawnSync(process.execPath, [isolatedRun, 'status', '--compact'], { encoding: 'utf8', cwd: projectDir })
+    assert.equal(statusOn.status, 0)
+    assert.equal(statusOn.stdout.trim(), 'AI: circe+embed')
   } finally {
     fs.rmSync(tmp, { recursive: true, force: true })
   }

@@ -11,7 +11,7 @@ const root = path.dirname(__dirname)
 const suites = path.join(__dirname, 'suites')
 const runs = path.join(__dirname, 'runs')
 const control = path.join(root, 'bin', 'control.ps1')
-const help = 'chariot skill | research TERM | research --index | research --semantic QUESTION [--json] | research --keywords TERMS [--json] | research --stop-embed | find TERM [DIR] | screen PROMPT [IMAGE] | voice FILE [--accurate] | voice --record [SEC] [--accurate] | ocr FILE [--pages START[-END]] | review [staged|working|branch] | logcat [--file LOG] [--filter TAG] | diagnose FILE | init | list | new [project:]NAME | run NAME [--no-ai] | show [ID] | explain ID'
+const help = 'chariot skill | status [--compact] | research TERM | research --index | research --semantic QUESTION [--json] | research --keywords TERMS [--json] | research --stop-embed | find TERM [DIR] | screen PROMPT [IMAGE] | voice FILE [--accurate] | voice --record [SEC] [--accurate] | ocr FILE [--pages START[-END]] | review [staged|working|branch] | logcat [--file LOG] [--filter TAG] | diagnose FILE | init | list | new [project:]NAME | run NAME [--no-ai] | show [ID] | explain ID'
 
 const validName = /^[a-z][a-z0-9_-]{0,47}$/
 
@@ -480,6 +480,45 @@ function diagnose(file) {
   }
 }
 
+function isPidAlive(pid) {
+  if (!Number.isInteger(pid) || pid <= 0) return false
+  try {
+    process.kill(pid, 0)
+    return true
+  } catch (err) {
+    return err.code === 'EPERM'
+  }
+}
+
+function readServiceState(stateDir, file, pidKey) {
+  const full = path.join(stateDir, file)
+  if (!fs.existsSync(full)) return { active: false, pid: null }
+  try {
+    const data = JSON.parse(fs.readFileSync(full, 'utf8'))
+    const pid = Number(data[pidKey])
+    return { active: isPidAlive(pid), pid }
+  } catch {
+    return { active: false, pid: null }
+  }
+}
+
+function showStatus(compact = false) {
+  const stateDir = path.join(root, 'state')
+  const services = [
+    ['circe', readServiceState(stateDir, 'circe-process.json', 'id')],
+    ['phaethon', readServiceState(stateDir, 'phaethon-process.json', 'id')],
+    ['embed', readServiceState(stateDir, 'chariot-embed.json', 'pid')],
+  ]
+  if (compact) {
+    const active = services.filter(([, s]) => s.active).map(([name]) => name)
+    console.log(active.length ? `AI: ${active.join('+')}` : 'AI: off')
+    return
+  }
+  for (const [name, s] of services) {
+    console.log(s.active ? `${name}: on (PID ${s.pid})` : `${name}: off`)
+  }
+}
+
 function main(args) {
   const [action, name, option] = args
   if (!action || action === '--help') return console.log(help)
@@ -489,6 +528,8 @@ function main(args) {
   fs.mkdirSync(runs, { recursive: true })
   if (action === 'skill' && !name) {
     console.log(fs.readFileSync(path.join(__dirname, 'SKILL.md'), 'utf8'))
+  } else if (action === 'status' && (args.length === 1 || (args.length === 2 && name === '--compact'))) {
+    showStatus(name === '--compact')
   } else if (action === 'research' && (
     ((name === '--index' || name === '--stop-embed') && args.length === 2) ||
     (['--semantic', '--keywords'].includes(name) && (args.length === 3 || (args.length === 4 && args[3] === '--json')) && option.trim())

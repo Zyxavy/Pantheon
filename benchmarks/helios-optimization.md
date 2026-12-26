@@ -77,7 +77,7 @@ On 23 December 2026 I added [mmproj-BF16.gguf](https://huggingface.co/unsloth/Qw
 ### Findings and decision
 
 - **Adopt `mmproj-BF16.gguf` for Circe and `chariot screen`.** Circe stays inside 6 GB VRAM with 1,865 MiB free, keeps text-only decode within 1.6% of baseline (56.09 vs 57.00 tok/s), and answered all five UI screenshot checks (home dashboard, HTTP 503 error dialog, empty list, session-expired login modal, and 98% storage warning banner) accurately in a median 3.31 seconds.
-- **Physical Android capture remains a one-device check.** The ADB zero-device guard passed cleanly; live `adb exec-out screencap -p` capture needs one connected device run.
+- **Physical Android capture verified.** On 26 December 2026 a live `chariot screen` check captured a connected Android device over `adb exec-out screencap -p`, cold-started Circe with `mmproj-Qwen3.5-4B.gguf`, returned a clean response in 20.79 seconds (exit 0), and left zero temporary files under `$ModelRoot\tmp\`.
 
 ## Stage 5 CPU search
 

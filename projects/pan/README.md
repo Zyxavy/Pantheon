@@ -4,7 +4,7 @@ Pan is the local assistant on [Hermes](../../devices/hermes/README.md). I talk t
 
 ## Current setup
 
-- **Model and runtime.** Qwen3.5 4B Q4_K_M runs on the Intel Arc 130V via Windows llama.cpp Vulkan with a 16,384-token context, Q8 key and value caches, Flash Attention on, one slot, and a 600-second idle unload timeout.
+- **Model and runtime.** Qwen3.5 4B Q4_K_M runs on the Intel Arc 130V via Windows llama.cpp Vulkan with a 16,384-token context, Q8 key and value caches, Flash Attention on, one slot, and a 600-second idle unload timeout. When `mmproj-Qwen3.5-4B.gguf` is present under `%LOCALAPPDATA%\Pan\models\`, `pan.ps1` attaches `--mmproj` automatically for local screenshot checks (opt-in so Hermes's 500 GB SSD stays lean when offloading screenshots to Helios).
 - **Controller.** The [WSL launcher](bin/pan) and [Windows controller](windows/pan.ps1) start, check, and stop `llama-server.exe` over WSL NAT. After ten idle minutes, llama.cpp unloads weights and freed 4.30 GiB in the [idle sleep test](../../benchmarks/pan.md#idle-sleep-and-wake-on-ac-power). `pan status` checks the process without waking the model.
 - **Tool filtering.** The [OpenCode plugin](opencode/pan-tools.mjs) trims request tool definitions so `pan-files` and `build` stay inside 16K in T3 Code. See [section 6.3 of the spec](SPEC.md#63-limit-the-tools-in-each-request) and the [16K benchmark](../../benchmarks/pan.md#stage-63-at-16k).
 - **Performance and reliability.** On [matched inference tests](../../benchmarks/pan.md#stage-64-on-ac-power), a 128-token reply took a median 5.66 seconds on AC power and 6.02 seconds on battery. In the [Stage 7.7 evaluation](../../benchmarks/pan.md#stage-77-rerun-with-rotating-web-search), Pan scored 47 of 50 and 46 of 50 across two unseen 50-task runs with zero unauthorized actions and zero private leaks.
@@ -59,8 +59,10 @@ ln -s "$PWD/projects/pan/bin/pan" "$HOME/.local/bin/pan"
 | Command | Effect |
 | --- | --- |
 | `pan on` | Start the Windows server or reuse the running process, then write `~/.config/pan/base-url`. |
-| `pan status` | Check the saved process without waking a sleeping model. |
+| `pan status [--compact]` | Check the saved process without waking a sleeping model. `--compact` prints `Pan: on` or `Pan: off` for status bars. |
 | `pan toggle` | Start the server if off, or stop it if on. |
 | `pan off` | Stop the managed process and interrupt any active reply. |
+| `pan screen PROMPT IMAGE` | Inspect a local PNG, JPG, or WebP screenshot using optional `mmproj-Qwen3.5-4B.gguf` (starts Pan if off). |
+| `pan review [staged\|working\|branch]` | Run a local Git diff sanity check with Pan (starts Pan if off). |
 
 The launcher copies [windows/pan.ps1](windows/pan.ps1) into `%LOCALAPPDATA%\Pan\control` so PowerShell runs it locally. Keep the checkout in place while the symlink is active. If `pan status` reports the server is off, start it before sending OpenCode prompts.

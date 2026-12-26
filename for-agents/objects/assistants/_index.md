@@ -4,4 +4,4 @@
 - [Aethalides](aethalides.md) - On-demand Intel AI Boost NPU semantic filename ranker using MiniLM and OpenVINO (verified)
 - [Circe](circe.md) - Helios read-only OpenCode assistant running Qwen3.5 4B Q4_K_M on CUDA (verified)
 - [Pan](pan.md) - Hermes GPU assistant running Qwen3.5 4B via Windows llama.cpp Vulkan and OpenCode (verified)
-- [Phaethon](phaethon.md) - Helios debugging assistant running Qwen3.5 9B Q4_K_M on CUDA (verified)
+- [Phaethon](phaethon.md) - Helios debugging assistant running Qwen3.5 9B IQ4_XS on CUDA (verified)

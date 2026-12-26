@@ -59,6 +59,13 @@ komorebic start --whkd
 yasbc start
 ```
 
+### Optional local-model hotkeys and status widget
+
+The shared desktop templates stay device-neutral so Helios and Hermes keep identical defaults. To add local-model controls privately in `%USERPROFILE%\.config\whkdrc` and `%USERPROFILE%\.config\yasb\config.yaml` (outside this repository):
+
+- **`whkdrc` toggles:** add `alt + shift + c : circe toggle`, `alt + shift + x : phaethon toggle`, and `alt + shift + z : chariot research --stop-embed`.
+- **YASB status widget:** poll `chariot status --compact` on a 5-second interval in a `yasb.custom.CustomWidget` (`AI: off`, `AI: circe`, or `AI: circe+embed`) without waking sleeping models.
+
 ## Storage layout
 
 By default, Helios stores large directories on `D:\` when that drive exists and falls back to `%USERPROFILE%` otherwise. Pass `-DataRoot` or `-ModelRoot` with an absolute Windows path to override the default layout.
