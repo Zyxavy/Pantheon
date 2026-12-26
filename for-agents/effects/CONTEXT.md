@@ -12,6 +12,9 @@ Open the listed cards before modifying any area below. If a card and this index 
 | `projects/pan/bin/pan` or `windows/pan.ps1` | [Pan](../objects/assistants/pan.md), [Pan server lifecycle](../processes/pan-server-lifecycle.md) | Verify `pan status`, `pan on`, `pan off` |
 | `devices/helios/bin/*`, `devices/helios/opencode/*`, `devices/helios/chariot/*`, or `setup/helios.md` | [Helios](../objects/devices/helios.md), [Circe](../objects/assistants/circe.md), [Phaethon](../objects/assistants/phaethon.md), [Helios model switch](../processes/helios-model-switch.md) | `node --test devices/helios/tests/helios-tools.test.mjs devices/helios/tests/chariot.test.cjs`, copy updated scripts to `$ModelRoot\bin\`, `$ModelRoot\chariot\`, and `$ModelRoot\.opencode\plugins\` on Helios |
 | `projects/chariot-search/src/main.rs` | [Helios](../objects/devices/helios.md) | `cargo fmt --check`, `cargo clippy --locked --release --all-targets -- -D warnings`, `cargo test --locked --release`, rebuild `$ModelRoot\chariot\chariot-search.exe` |
+| `projects/chariot-cli/src/main.rs` | [Helios](../objects/devices/helios.md) | `cargo test --manifest-path projects/chariot-cli/Cargo.toml`, rebuild `$ModelRoot\chariot\chariot-fast.exe` on Windows |
+| `projects/pan-status/src/main.rs` | [Hermes](../objects/devices/hermes.md), [Pan](../objects/assistants/pan.md) | `cargo test --manifest-path projects/pan-status/Cargo.toml`, rebuild `%LOCALAPPDATA%\Pan\control\pan-status.exe` on Windows |
+| `skills/pantheon/SKILL.md` | [Hermes](../objects/devices/hermes.md), [Helios](../objects/devices/helios.md), [Atlas](../objects/devices/atlas.md) | Copy to `~/.agents/skills/pantheon/SKILL.md` on Hermes, Helios, and Atlas |
 | `bootstrap.ps1`, `devices/hermes/*`, `devices/helios/profile.json`, or `provisioning/*` | [Hermes](../objects/devices/hermes.md), [Helios](../objects/devices/helios.md), [Hermes bootstrap](../objects/infrastructure/hermes-bootstrap.md), [Hermes recovery](../processes/hermes-recovery.md), [Helios recovery](../processes/helios-recovery.md) | `bash tests/hermes.sh`, `tests/hermes.ps1`, and `tests/helios.ps1` |
 | Any Markdown doc or `for-agents/` card | [Publish check](../processes/publish-check.md) | `for-agents/_tools/index.py` and `links.py` |
 
@@ -28,7 +31,9 @@ Files outside this checkout point into or copy from Pantheon. Moving or renaming
 | `$HOME/Pan/.opencode/plugins/pan-tools.js` on Hermes | Manual installed copy | `projects/pan/opencode/pan-tools.mjs` |
 | `$HOME/Pan/{opencode.json,AGENTS.md}` on Hermes | Private prompt and schema contract kept in sync | `projects/pan/SPEC.md` |
 | `$ModelRoot\bin\{control.ps1,circe.cmd,phaethon.cmd,chariot.cmd}` on Helios | Manual installed copies | `devices/helios/bin/` |
-| `$ModelRoot\chariot\{run.cjs,reporter.cjs,SKILL.md,chariot-search.exe}` on Helios | Installed Chariot runner and compiled Rust search binary | `devices/helios/chariot/`, `projects/chariot-search/src/main.rs` |
+| `$ModelRoot\chariot\{run.cjs,reporter.cjs,SKILL.md,chariot-search.exe,chariot-fast.exe}` on Helios | Installed Chariot runner and compiled Rust search and hot-path binaries | `devices/helios/chariot/`, `projects/chariot-search/src/main.rs`, `projects/chariot-cli/src/main.rs` |
+| `%LOCALAPPDATA%\Pan\control\pan-status.exe` on Hermes | Optional compiled Windows status helper for YASB | `projects/pan-status/src/main.rs` |
+| `~/.agents/skills/pantheon/SKILL.md` on Atlas, Helios, and Hermes | Installed shared fleet routing skill | `skills/pantheon/SKILL.md` |
 | `$ModelRoot\.opencode\plugins\helios-tools.js` on Helios | Manual installed copy | `devices/helios/opencode/helios-tools.mjs` |
 | `~/.config/pantheon/shell.sh` on Hermes WSL | Installed copy sourced by `.bashrc` and `.profile` | `provisioning/shell.sh` |
 | `%USERPROFILE%\.wslconfig`, `.config\yasb\`, `komorebi.json`, `whkdrc`, `Pictures\wallpapers\` | Installed copies from bootstrap | `devices/hermes/` |

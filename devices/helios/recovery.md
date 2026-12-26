@@ -31,11 +31,11 @@ Append these switches to the PowerShell command above.
 | Default | Minimal plus VS Code with 11 extensions, WizTree, Node.js LTS, Python, uv, Rustup, WinLibs, LLVM, VS 2022 Build Tools, OpenCode CLI and Desktop, Everything, Poppler, `cargo-deny`, and desktop |
 | `-DesktopOnly` | YASB, komorebi, whkd, and shared desktop templates without development tools |
 | `-Minimal -Include Desktop` | Minimal plus desktop |
-| `-Include Models` | Pinned CUDA 12.4 llama.cpp b13597, Circe 4B (`Q4_K_M` + `mmproj-BF16`), Phaethon 9B (`IQ4_XS`), CPU `Qwen3-Embedding-0.6B`, Whisper STT, GLM-OCR, Everything CLI, local server key, starter profiles, launchers, tool-filter plugin, and Chariot |
+| `-Include Models` | Pinned CUDA 12.4 llama.cpp b13597, Circe 4B (`Q4_K_M` + `mmproj-BF16`), Phaethon 9B (`IQ4_XS`), CPU `Qwen3-Embedding-0.6B`, Whisper STT, GLM-OCR, Everything CLI, `chariot-search.exe`, `chariot-fast.exe`, local server key, starter profiles, launchers, tool-filter plugin, shared `pantheon` skill, and Chariot |
 | `-Include Android` | Eclipse Temurin JDK 17, Android command-line tools, emulator, platforms 35 and 36, build tools 34 to 36, NDK 28, and Android 35 system image |
 | `-Include Flutter` | Stable Flutter SDK cloned under `$DataRoot\dev\flutter` and added to user PATH |
 | `-Include Utilities` | Zen Browser, LocalSend, FFmpeg, eSpeak NG, Cloudflare Warp, and OpenVPN Connect |
-| `-Include Skills` | Four public skills from a [pinned revision](../../provisioning/skills.ps1) |
+| `-Include Skills` | Shared [Pantheon fleet skill](../../skills/pantheon/SKILL.md) plus four public skills from a [pinned revision](../../provisioning/skills.ps1) |
 | `-Full` | Default plus Models, Android, Flutter, Utilities, and Skills |
 
 To combine modules in a PowerShell session that permits local scripts, run `& .\bootstrap.ps1 -Device Helios -Include Models,Android`. Android prompts for license acceptance. Model and Android archive downloads verify SHA-256 digests. After installing Models, follow the [Helios setup guide](../../setup/helios.md) and [Chariot guide](../../setup/chariot.md) to verify `circe status`, `phaethon status`, and `chariot run smoke --no-ai`. Local model servers stay off until you start them.

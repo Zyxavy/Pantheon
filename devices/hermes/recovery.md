@@ -32,8 +32,8 @@ Append these switches to the PowerShell command above.
 | `-DesktopOnly` | YASB, komorebi, whkd, and their templates without WSL |
 | `-Minimal -Include Desktop` | Minimal plus desktop |
 | `-Include Android` | OpenJDK 21, Android command-line tools, platforms and build tools 36 and 37, and NDK 27 and 29 |
-| `-Include Pan` | Pinned Windows Vulkan runtime, Qwen3.5 4B model, local key, and Linux launcher |
-| `-Include Skills` | Four public skills from a [pinned revision](../../provisioning/skills.sh) |
+| `-Include Pan` | Pinned Windows Vulkan runtime, Qwen3.5 4B model, local key, Linux launcher, `pan-search` Rust MCP binary, and `aethalides.py` sync (pass `-IncludeVision` to `provisioning/pan.ps1` only if you want local screenshot checks instead of offloading to Helios) |
+| `-Include Skills` | Shared [Pantheon fleet skill](../../skills/pantheon/SKILL.md) plus four public skills from a [pinned revision](../../provisioning/skills.sh) |
 | `-Full` | Default plus Android, Pan, and Skills |
 
 To combine modules in a PowerShell session that permits local scripts, run `& .\bootstrap.ps1 -Include Android,Pan`. Android prompts for license acceptance. Pan downloads verify SHA-256 digests. After installing Pan, check the Intel graphics driver and follow the [Pan setup guide](../../projects/pan/SPEC.md#2-install-the-windows-side) for search tools, permissions, and agent setup. Pan stays off until you start it.
@@ -73,13 +73,17 @@ The shared desktop templates stay device-neutral across machines. To add Pan con
 
 The [WSL template](wslconfig) caps memory at 16 GB, sets 4 GB of swap, enables NAT networking, and leaves all logical processors available across all WSL 2 distributions. Existing `.wslconfig` settings win. Check `wsl --list --verbose` for Debian version 2, and save work before running `wsl --shutdown` to apply changes. Pan requires NAT and Windows PATH interop.
 
-Store projects in Debian under `~/projects/{personal,work,open-source,experiments,sandbox}`, temporary files in `~/scratch`, and Windows transfer folders in `~/shared`. Windows warns below 80 GiB of free space. Check host free space before large downloads because Debian's virtual disk can report more free space than the SSD holds.
+Store projects in Debian under `~/projects/{personal,work,open-source,experiments,sandbox}`, temporary files in `~/scratch`, and Windows transfer folders in `~/shared`. Windows warns below 80 GiB of free space. Check host free space before large downloads because Debian's virtual disk can report more free space than the SSD holds. To reclaim deleted Linux build caches on the 500 GB SSD automatically, enable sparse mode once from an elevated Windows terminal after running `wsl --shutdown`:
+
+```powershell
+wsl --manage Debian --set-sparse true
+```
 
 The shell hook loads [portable defaults](../../provisioning/shell.sh) from `~/.config/pantheon/shell.sh` and preserves existing startup files. Development installs include fnm with Node 24, pnpm, Python, uv, Rust, build tools, GitHub CLI, T3, OpenCode, Codex, and Antigravity. New Android installs go under `~/Android/Sdk`, and existing SDKs under `~/Android` are recognized.
 
 ## Finish privately
 
-Restore personal projects from remotes or backups. Configure Git identity, sign into each provider, re-pair T3 Connect, and review MCP permissions locally. Keep credentials, custom skills, agent settings, sessions, and backups outside this checkout. The audit flags common credential patterns without printing values, and it cannot certify a file as safe to publish.
+Restore personal projects from remotes or backups. Configure Git identity, sign into each provider, link Hermes to Helios via [T3 Connect](../../setup/t3-connect.md) (`approval-required`) so Hermes can skip `-Include Android` and heavy models on its 500 GB SSD, register `pan-search` in T3 Code via `t3_mcp_server_update`, and review MCP permissions locally. Keep credentials, custom skills, agent settings, sessions, and backups outside this checkout. The audit flags common credential patterns without printing values, and it cannot certify a file as safe to publish.
 
 ## Test without reinstalling
 

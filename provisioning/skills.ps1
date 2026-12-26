@@ -45,6 +45,19 @@ try {
         Copy-Item -LiteralPath $from -Destination $target -Recurse
         Write-Host "[installed skill] $name"
     }
+    $pantheonSrc = Join-Path (Split-Path -Parent $PSScriptRoot) 'skills\pantheon\SKILL.md'
+    if (Test-Path -LiteralPath $pantheonSrc -PathType Leaf) {
+        $pantheonDst = Join-Path $SkillsRoot 'pantheon\SKILL.md'
+        if (Test-Path -LiteralPath $pantheonDst -PathType Leaf) {
+            Write-Host '[keep] pantheon'
+        } elseif ($Audit) {
+            Write-Host '[install skill] pantheon'
+        } else {
+            [IO.Directory]::CreateDirectory((Split-Path -Parent $pantheonDst)) | Out-Null
+            Copy-Item -LiteralPath $pantheonSrc -Destination $pantheonDst
+            Write-Host '[installed skill] pantheon'
+        }
+    }
 } finally {
     if ($temp -and (Test-Path -LiteralPath $temp)) {
         Remove-Item -LiteralPath $temp -Recurse -Force

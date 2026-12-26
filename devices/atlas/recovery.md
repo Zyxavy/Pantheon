@@ -33,7 +33,7 @@ Append these switches to the PowerShell command above.
 | `-Minimal -Include Desktop` | Minimal plus desktop |
 | `-Include Models` | Pinned CPU x64 llama.cpp b13683 (`ggml-cpu-sandybridge.dll`), Maia (`Qwen3.5-2B-Q4_K_M`), Hyas (`LFM3-1.7B-Q4_K_M`), Calypso (`embeddinggemma-300M-Q8_0` and `bge-reranker-v2-m3-Q4_K_M`), Aegle (`rapidocr-onnxruntime` + `pypdfium2` venv), Everything CLI (`es.exe`), local server key, starter profiles, launchers, and tool-filter plugin |
 | `-Include Utilities` | Zen Browser, LocalSend, and FFmpeg |
-| `-Include Skills` | Four public skills from a [pinned revision](../../provisioning/skills.ps1) |
+| `-Include Skills` | Shared [Pantheon fleet skill](../../skills/pantheon/SKILL.md) plus four public skills from a [pinned revision](../../provisioning/skills.ps1) |
 | `-Full` | Default plus Models, Utilities, and Skills |
 
 After installing Models, follow the [Atlas setup guide](../../setup/atlas.md) to verify `maia status`, `hyas status`, `calypso`, and `aegle`. Local model servers stay off until you start them.

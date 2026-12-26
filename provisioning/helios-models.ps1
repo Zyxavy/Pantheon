@@ -192,6 +192,7 @@ if ($Audit) {
         'Qwen3.5-9B-IQ4_XS.gguf',
         'Qwen3-Embedding-0.6B-Q8_0.gguf',
         'chariot\chariot-search.exe',
+        'chariot\chariot-fast.exe',
         'chariot\cpu\llama-server.exe',
         'tools\es\es.exe',
         'tools\whisper\whisper-cli.exe',
@@ -252,13 +253,20 @@ if ($Audit) {
         Remove-Item -LiteralPath $wZip -Force -ErrorAction SilentlyContinue
     }
 
-    # Build chariot-search.exe when Cargo is available.
+    # Build chariot-search.exe and chariot-fast.exe when Cargo is available.
     $searchManifest = Join-Path $RepoRoot 'projects\chariot-search\Cargo.toml'
     if ((Get-Command cargo -ErrorAction SilentlyContinue) -and (Test-Path -LiteralPath $searchManifest -PathType Leaf)) {
         $env:CARGO_TARGET_DIR = Join-Path $ModelRoot 'tmp\search-target'
         cargo build --locked --release --manifest-path $searchManifest
         if ($LASTEXITCODE -ne 0) { throw 'chariot-search build failed.' }
         Copy-Item (Join-Path $env:CARGO_TARGET_DIR 'release\chariot-search.exe') (Join-Path $ModelRoot 'chariot\chariot-search.exe') -Force
+    }
+    $cliManifest = Join-Path $RepoRoot 'projects\chariot-cli\Cargo.toml'
+    if ((Get-Command cargo -ErrorAction SilentlyContinue) -and (Test-Path -LiteralPath $cliManifest -PathType Leaf)) {
+        $env:CARGO_TARGET_DIR = Join-Path $ModelRoot 'tmp\cli-target'
+        cargo build --release --manifest-path $cliManifest
+        if ($LASTEXITCODE -ne 0) { throw 'chariot-cli build failed.' }
+        Copy-Item (Join-Path $env:CARGO_TARGET_DIR 'release\chariot-fast.exe') (Join-Path $ModelRoot 'chariot\chariot-fast.exe') -Force
     }
 
     $keyFile = Join-Path $ModelRoot 'state\secret'

@@ -51,6 +51,19 @@ if $audit; then
     for cmd in "${commands[@]}"; do
         if command -v "$cmd" >/dev/null; then echo "[ok] $cmd"; else echo "[missing] $cmd"; fi
     done
+    if $pan; then
+        if [[ -x $HOME/.local/share/pan/bin/pan-search ]]; then echo '[ok] pan-search'
+        else echo '[missing] pan-search'; fi
+    fi
+    if ! $minimal || $skills; then
+        pantheon_skill="$HOME/.agents/skills/pantheon/SKILL.md"
+        if [[ -f $pantheon_skill ]]; then
+            if cmp -s "$here/../skills/pantheon/SKILL.md" "$pantheon_skill"; then echo '[ok] pantheon skill'
+            else echo '[keep] pantheon skill differs, review manually'; fi
+        else
+            echo '[install skill] pantheon'
+        fi
+    fi
     if [[ ! -e $fragment ]]; then echo '[create] shell defaults'
     elif ! cmp -s "$here/shell.sh" "$fragment"; then echo '[keep] customized shell defaults'; fi
     for rc in .bashrc .profile; do
@@ -120,6 +133,19 @@ if ! $minimal; then
     command -v agy >/dev/null || installer https://antigravity.google/cli/install.sh
 fi
 if $skills; then source "$here/skills.sh"; fi
+if ! $minimal || $skills; then
+    pantheon_src="$here/../skills/pantheon/SKILL.md"
+    pantheon_dst="$HOME/.agents/skills/pantheon/SKILL.md"
+    if [[ -f $pantheon_src ]]; then
+        if [[ -e $pantheon_dst || -L $pantheon_dst ]]; then
+            if cmp -s "$pantheon_src" "$pantheon_dst"; then echo '[ok] pantheon skill'
+            else echo '[keep] pantheon skill differs, review manually'; fi
+        else
+            install -Dm644 "$pantheon_src" "$pantheon_dst"
+            echo '[installed skill] pantheon'
+        fi
+    fi
+fi
 if $android; then source "$here/android.sh"; fi
 if $pan; then
     dest="$HOME/.local/share/pantheon/pan"
@@ -133,12 +159,21 @@ if $pan; then
         ln -s "$dest/bin/pan" "$HOME/.local/bin/pan"
     fi
     localdata=$(powershell.exe -NoProfile -NonInteractive -Command '$env:LOCALAPPDATA' | tr -d '\r')
-    key="$(wslpath -u "$localdata")/Pan/private/api.key"
+    pan_win="$(wslpath -u "$localdata")/Pan"
+    key="$pan_win/private/api.key"
     [[ -s $key ]] || { echo 'Run the Windows Pan installation first.' >&2; exit 1; }
     mkdir -p -m 700 "$HOME/.config/pan"
     link="$HOME/.config/pan/api.key"
     if [[ ! -e $link && ! -L $link ]]; then ln -s "$key" "$link"; fi
     [[ $link -ef $key ]] || { echo 'Review existing Pan key link.' >&2; exit 1; }
+    if [[ ! -x $HOME/.local/share/pan/bin/pan-search ]] && command -v cargo >/dev/null; then
+        CARGO_TARGET_DIR="$HOME/.cache/pan/target" cargo build --release --locked --manifest-path "$here/../projects/pan/Cargo.toml"
+        install -Dm755 "$HOME/.cache/pan/target/release/pan-search" "$HOME/.local/share/pan/bin/pan-search"
+    fi
+    if [[ -d $pan_win/Aethalides ]]; then
+        cp -n "$here/../projects/pan/aethalides.py" "$pan_win/Aethalides/aethalides.py"
+        cmp -s "$here/../projects/pan/aethalides.py" "$pan_win/Aethalides/aethalides.py" || echo '[keep] Aethalides aethalides.py differs, review manually'
+    fi
 fi
 source "$here/shell.sh"
 for cmd in "${commands[@]}"; do
